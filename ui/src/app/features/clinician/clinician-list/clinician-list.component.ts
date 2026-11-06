@@ -1,15 +1,12 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
-import {FormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
-import {IconFieldModule} from 'primeng/iconfield';
-import {InputIconModule} from 'primeng/inputicon';
-import {InputTextModule} from 'primeng/inputtext';
-import {TableModule} from 'primeng/table';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Clinician} from '../../../core/models';
+import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
+import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {ClinicianActions} from '../../../core/store/clinician/clinician.actions';
 import {
   clinicianLabel,
@@ -20,7 +17,7 @@ import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {selectCurrentTenant} from '../../../core/store/tenant/tenant.selectors';
 import {ClinicianFormComponent} from '../clinician-form/clinician-form.component';
 
-interface ClinicianRow {
+interface ClinicianRow extends DataRow {
   clinician: Clinician;
   id: number;
   name: string;
@@ -37,15 +34,11 @@ interface ClinicianRow {
   selector: 'app-clinician-list',
   standalone: true,
   imports: [
-    FormsModule,
     ButtonModule,
     DialogModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    TableModule,
     TagModule,
     TooltipModule,
+    DataTableComponent,
     ClinicianFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,86 +54,31 @@ interface ClinicianRow {
         <p-button label="New clinician" icon="pi pi-plus" (onClick)="openCreate()" />
       </header>
 
-      <p-table
-        #table
-        [value]="rows()"
+      <app-data-table
+        [rows]="rows()"
+        [columns]="columns"
         [loading]="loading()"
-        [rowHover]="true"
-        dataKey="id"
-        sortMode="single"
-        [paginator]="rows().length > 10"
-        [rows]="10"
-        [globalFilterFields]="['name', 'qualification', 'identifier']"
-        styleClass="p-datatable-sm"
+        [searchFields]="['name', 'qualification', 'identifier']"
+        searchPlaceholder="Search clinicians"
+        emptyMessage="No clinicians in this tenant yet. Create one to get started."
+        loadingMessage="Loading clinicians…"
+        (rowSelect)="openEdit($event.clinician)"
       >
-        <ng-template #caption>
-          <div class="table-toolbar">
-            <span class="toolbar-spacer"></span>
-            <p-iconfield iconPosition="left">
-              <p-inputicon styleClass="pi pi-search" />
-              <input
-                pInputText
-                type="search"
-                placeholder="Search clinicians"
-                [(ngModel)]="search"
-                (ngModelChange)="table.filterGlobal($event, 'contains')"
-              />
-            </p-iconfield>
-          </div>
-        </ng-template>
-
-        <ng-template #header>
-          <tr>
-            @for (column of columns; track column.field) {
-              <th [pSortableColumn]="column.field">
-                {{ column.header }}
-                <p-sortIcon [field]="column.field" />
-              </th>
-            }
-            <th style="width: 8rem">Actions</th>
-          </tr>
-        </ng-template>
-
-        <ng-template #body let-row>
-          <tr class="clinician-row" (click)="openEdit(row.clinician)">
-            <td class="mono">{{ row.id }}</td>
-            <td>{{ row.name }}</td>
-            <td>
+        <ng-template #cell let-row let-column="column">
+          @switch (column.field) {
+            @case ('qualification') {
               @if (row.qualification) {
                 <p-tag [value]="row.qualification" severity="info" [rounded]="true" />
               } @else {
                 <span class="muted">—</span>
               }
-            </td>
-            <td class="mono">{{ row.identifier || '—' }}</td>
-            <td>{{ row.contact || '—' }}</td>
-            <td>
-              <p-button
-                icon="pi pi-pencil"
-                [text]="true"
-                size="small"
-                severity="secondary"
-                pTooltip="Edit clinician"
-                tooltipPosition="left"
-                ariaLabel="Edit clinician"
-                (onClick)="openEdit(row.clinician); $event.stopPropagation()"
-              />
-            </td>
-          </tr>
+            }
+            @default {
+              {{ row[column.field] || '—' }}
+            }
+          }
         </ng-template>
-
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="6" class="empty">
-              @if (loading()) {
-                Loading clinicians…
-              } @else {
-                No clinicians in this tenant yet. Create one to get started.
-              }
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      </app-data-table>
 
       <p-dialog
         [header]="editing() ? 'Edit clinician' : 'New clinician'"
@@ -173,15 +111,13 @@ export class ClinicianListComponent {
   readonly formOpen = signal(false);
   readonly editing = signal<Clinician | undefined>(undefined);
 
-  readonly columns = [
-    {field: 'id', header: 'ID'},
+  readonly columns: DataColumn[] = [
+    {field: 'id', header: 'ID', mono: true, width: '5rem'},
     {field: 'name', header: 'Name'},
     {field: 'qualification', header: 'Qualification'},
-    {field: 'identifier', header: 'Identifier'},
+    {field: 'identifier', header: 'Identifier', mono: true},
     {field: 'contact', header: 'Contact'},
   ];
-
-  search = '';
 
   readonly rows = computed<ClinicianRow[]>(() =>
     this.clinicians().map((clinician) => ({

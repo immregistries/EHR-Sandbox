@@ -1,28 +1,19 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject} from '@angular/core';
-import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
-import {IconFieldModule} from 'primeng/iconfield';
-import {InputIconModule} from 'primeng/inputicon';
-import {InputTextModule} from 'primeng/inputtext';
-import {TableModule} from 'primeng/table';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Facility} from '../../../core/models';
+import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
+import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
-import {
-  selectAllFacilities,
-  selectFacilitiesLoading,
-} from '../../../core/store/facility/facility.selectors';
-import {
-  selectRouteFacilityId,
-  selectRouteTenantId,
-} from '../../../core/store/router.selectors';
+import {selectAllFacilities, selectFacilitiesLoading,} from '../../../core/store/facility/facility.selectors';
+import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
 import {selectCurrentTenant} from '../../../core/store/tenant/tenant.selectors';
 
-interface FacilityRow {
+interface FacilityRow extends DataRow {
   facility: Facility;
   id: number;
   name: string;
@@ -38,16 +29,7 @@ interface FacilityRow {
 @Component({
   selector: 'app-facility-list',
   standalone: true,
-  imports: [
-    FormsModule,
-    ButtonModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    TableModule,
-    TagModule,
-    TooltipModule,
-  ],
+  imports: [ButtonModule, TagModule, TooltipModule, DataTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -61,93 +43,38 @@ interface FacilityRow {
         <p-button label="New facility" icon="pi pi-plus" (onClick)="create()" />
       </header>
 
-      <p-table
-        #table
-        [value]="rows()"
+      <app-data-table
+        [rows]="rows()"
+        [columns]="columns"
         [loading]="loading()"
-        [rowHover]="true"
-        dataKey="id"
-        sortMode="single"
-        [paginator]="rows().length > 10"
-        [rows]="10"
-        [globalFilterFields]="['name', 'type']"
-        styleClass="p-datatable-sm"
+        [activeId]="activeFacilityId()"
+        [searchFields]="['name', 'type']"
+        searchPlaceholder="Search facilities"
+        emptyMessage="No facilities in this tenant yet. Create one to get started."
+        loadingMessage="Loading facilities…"
+        (rowSelect)="select($event.facility)"
       >
-        <ng-template #caption>
-          <div class="table-toolbar">
-            <span class="toolbar-spacer"></span>
-            <p-iconfield iconPosition="left">
-              <p-inputicon styleClass="pi pi-search" />
-              <input
-                pInputText
-                type="search"
-                placeholder="Search facilities"
-                [(ngModel)]="search"
-                (ngModelChange)="table.filterGlobal($event, 'contains')"
-              />
-            </p-iconfield>
-          </div>
-        </ng-template>
-
-        <ng-template #header>
-          <tr>
-            @for (column of columns; track column.field) {
-              <th [pSortableColumn]="column.field">
-                {{ column.header }}
-                <p-sortIcon [field]="column.field" />
-              </th>
-            }
-            <th style="width: 10rem">Actions</th>
-          </tr>
-        </ng-template>
-
-        <ng-template #body let-row>
-          <tr
-            class="facility-row"
-            [class.row--active]="row.id === activeFacilityId()"
-            (click)="select(row.facility)"
-          >
-            <td class="mono">{{ row.id }}</td>
-            <td>
+        <ng-template #cell let-row let-column="column">
+          @switch (column.field) {
+            @case ('name') {
               {{ row.name }}
               @if (row.id === activeFacilityId()) {
                 <p-tag value="active" severity="success" [rounded]="true" />
               }
-            </td>
-            <td>{{ row.type || '—' }}</td>
-            <td>{{ row.children }}</td>
-            <td>
+            }
+            @case ('issues') {
               @if (row.issues) {
                 <p-tag [value]="row.issues" severity="warn" [rounded]="true" />
               } @else {
                 <span class="muted">—</span>
               }
-            </td>
-            <td>
-              <p-button
-                label="Open"
-                icon="pi pi-arrow-right"
-                iconPos="right"
-                size="small"
-                [text]="true"
-                (onClick)="select(row.facility); $event.stopPropagation()"
-              />
-            </td>
-          </tr>
+            }
+            @default {
+              {{ row[column.field] === 0 ? 0 : row[column.field] || '—' }}
+            }
+          }
         </ng-template>
-
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="6" class="empty">
-              @if (loading()) {
-                Loading facilities…
-              } @else {
-                No facilities in this tenant yet. Create one to get started.
-              }
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      </app-data-table>
     </div>
   `,
   styleUrl: './facility-list.component.scss',
@@ -163,15 +90,13 @@ export class FacilityListComponent {
   readonly loading = this.store.selectSignal(selectFacilitiesLoading);
   readonly activeFacilityId = this.store.selectSignal(selectRouteFacilityId);
 
-  readonly columns = [
-    {field: 'id', header: 'ID'},
+  readonly columns: DataColumn[] = [
+    {field: 'id', header: 'ID', mono: true, width: '5rem'},
     {field: 'name', header: 'Name'},
     {field: 'type', header: 'Type'},
     {field: 'children', header: 'Sub-facilities'},
     {field: 'issues', header: 'Issues'},
   ];
-
-  search = '';
 
   readonly rows = computed<FacilityRow[]>(() =>
     this.facilities().map((facility) => ({

@@ -1,8 +1,6 @@
 import {DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, input, output} from '@angular/core';
-import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
-import {TableModule} from 'primeng/table';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {VaccinationEvent} from '../../../core/models';
@@ -11,6 +9,8 @@ import {
   RecordToolsComponent,
   VACCINATION_TOOLS,
 } from '../../../shared/components/record-tools/record-tools.component';
+import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
+import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {parseApiDate} from '../../../shared/util/date';
 
 export interface VaccinationToolRequest {
@@ -22,7 +22,7 @@ export interface VaccinationToolRequest {
  * Flattened row, so each column sorts on the value it displays rather than
  * on a path into the nested `vaccine` object.
  */
-interface VaccinationRow {
+interface VaccinationRow extends DataRow {
   vaccination: VaccinationEvent;
   id: number;
   administeredDate: Date | undefined;
@@ -37,112 +37,72 @@ interface VaccinationRow {
   standalone: true,
   imports: [
     DatePipe,
-    FormsModule,
     ButtonModule,
-    TableModule,
     TagModule,
     TooltipModule,
+    DataTableComponent,
     RecordToolsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p-table
-      [value]="rows()"
+    <app-data-table
+      [rows]="rows()"
+      [columns]="columns"
       [loading]="loading()"
+      [paginated]="false"
       [scrollable]="true"
-      scrollHeight="flex"
-      [rowHover]="true"
-      dataKey="id"
-      sortMode="single"
-      [tableStyle]="{ 'min-width': '32rem' }"
+      [clickable]="false"
+      emptyMessage="No immunizations recorded for this patient."
+      loadingMessage="Loading immunizations…"
     >
-      <ng-template #caption>
-        <div class="table-toolbar">
-          <p-button
-            icon="pi pi-plus"
-            label="New immunization"
-            size="small"
-            [disabled]="!canEdit()"
-            [pTooltip]="canEdit() ? 'Record an immunization' : 'Select a patient first'"
-            tooltipPosition="bottom"
-            (onClick)="create.emit()"
-          />
-          <p-button
-            icon="pi pi-sparkles"
-            label="Populate"
-            size="small"
-            [outlined]="true"
-            severity="secondary"
-            [disabled]="!canPopulate()"
-            [pTooltip]="populateTooltip()"
-            tooltipPosition="bottom"
-            (onClick)="populate.emit()"
-          />
-        </div>
-      </ng-template>
+      <ng-container toolbar>
+        <p-button
+          icon="pi pi-plus"
+          label="New immunization"
+          size="small"
+          [disabled]="!canEdit()"
+          [pTooltip]="canEdit() ? 'Record an immunization' : 'Select a patient first'"
+          tooltipPosition="bottom"
+          (onClick)="create.emit()"
+        />
+        <p-button
+          icon="pi pi-sparkles"
+          label="Populate"
+          size="small"
+          [outlined]="true"
+          severity="secondary"
+          [disabled]="!canPopulate()"
+          [pTooltip]="populateTooltip()"
+          tooltipPosition="bottom"
+          (onClick)="populate.emit()"
+        />
+      </ng-container>
 
-      <ng-template #header>
-        <tr>
-          <th style="width: 3rem"></th>
-          @for (column of columns; track column.field) {
-            <th [pSortableColumn]="column.field">
-              {{ column.header }}
-              <p-sortIcon [field]="column.field" />
-            </th>
+      <ng-template #cell let-row let-column="column">
+        @switch (column.field) {
+          @case ('administeredDate') {
+            {{ row.administeredDate ? (row.administeredDate | date: 'mediumDate') : '—' }}
           }
-        </tr>
-      </ng-template>
-
-      <ng-template #body let-row let-expanded="expanded">
-        <tr>
-          <td>
-            <p-button
-              type="button"
-              [pRowToggler]="row"
-              [text]="true"
-              size="small"
-              severity="secondary"
-              [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
-              ariaLabel="Toggle actions"
-            />
-          </td>
-          <td>{{ row.administeredDate ? (row.administeredDate | date: 'mediumDate') : '—' }}</td>
-          <td class="mono">{{ row.cvx || '—' }}</td>
-          <td class="mono">{{ row.lot || '—' }}</td>
-          <td>{{ row.status || '—' }}</td>
-          <td>
+          @case ('issues') {
             @if (row.issues) {
               <p-tag [value]="row.issues" severity="warn" [rounded]="true" />
             } @else {
               <span class="muted">—</span>
             }
-          </td>
-        </tr>
+          }
+          @default {
+            {{ row[column.field] || '—' }}
+          }
+        }
       </ng-template>
 
-      <ng-template #expandedrow let-row>
-        <tr class="detail-row">
-          <td colspan="6">
-            <app-record-tools
-              [tools]="vaccinationTools"
-              (toolSelect)="toolSelect.emit({ action: $event, vaccination: row.vaccination })"
-            />
-          </td>
-        </tr>
+      <ng-template #expansion let-row>
+        <app-record-tools
+          [tools]="vaccinationTools"
+          (toolSelect)="toolSelect.emit({action: $event, vaccination: row.vaccination})"
+        />
       </ng-template>
-
-      <ng-template #emptymessage>
-        <tr>
-          <td colspan="6" class="empty">
-            @if (loading()) {
-              Loading immunizations…
-            } @else {
-              No immunizations recorded for this patient.
-            }
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+    </app-data-table>
   `,
   styleUrl: './vaccination-summary-table.component.scss',
 })
@@ -159,10 +119,10 @@ export class VaccinationSummaryTableComponent {
   readonly vaccinationTools = VACCINATION_TOOLS;
 
   /** Every column is sortable; `field` names a flat key on VaccinationRow. */
-  readonly columns = [
+  readonly columns: DataColumn[] = [
     {field: 'administeredDate', header: 'Administered'},
-    {field: 'cvx', header: 'CVX'},
-    {field: 'lot', header: 'Lot'},
+    {field: 'cvx', header: 'CVX', mono: true},
+    {field: 'lot', header: 'Lot', mono: true},
     {field: 'status', header: 'Status'},
     {field: 'issues', header: 'Issues'},
   ];

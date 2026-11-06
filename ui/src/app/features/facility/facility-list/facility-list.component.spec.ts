@@ -16,7 +16,7 @@ describe('FacilityListComponent', () => {
   }
 
   function rows(h: ComponentHarness<FacilityListComponent>): HTMLElement[] {
-    return h.queryAll<HTMLElement>('tr.facility-row');
+    return h.queryAll<HTMLElement>('tbody tr');
   }
 
   beforeEach(() => resetFixtureIds());
@@ -31,7 +31,7 @@ describe('FacilityListComponent', () => {
   it('marks the facility currently in the url as active', async () => {
     const h = await render({tenantId: 3, facilityId: 6});
 
-    const active = h.queryAll<HTMLElement>('tr.row--active');
+    const active = h.queryAll<HTMLElement>('tbody tr.data-row--active');
 
     expect(active.length).toBe(1);
     expect(active[0].textContent).toContain('South Clinic');

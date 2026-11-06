@@ -1,24 +1,17 @@
 import {ChangeDetectionStrategy, Component, computed, inject} from '@angular/core';
-import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
-import {IconFieldModule} from 'primeng/iconfield';
-import {InputIconModule} from 'primeng/inputicon';
-import {InputTextModule} from 'primeng/inputtext';
-import {TableModule} from 'primeng/table';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Tenant} from '../../../core/models';
+import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
+import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
-import {
-  selectAllTenants,
-  selectFlavors,
-  selectTenantsLoading,
-} from '../../../core/store/tenant/tenant.selectors';
+import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../core/store/tenant/tenant.selectors';
 
-interface TenantRow {
+interface TenantRow extends DataRow {
   tenant: Tenant;
   id: number;
   name: string;
@@ -33,16 +26,7 @@ interface TenantRow {
 @Component({
   selector: 'app-tenant-list',
   standalone: true,
-  imports: [
-    FormsModule,
-    ButtonModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    TableModule,
-    TagModule,
-    TooltipModule,
-  ],
+  imports: [ButtonModule, TagModule, TooltipModule, DataTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -64,61 +48,26 @@ interface TenantRow {
         />
       </header>
 
-      <p-table
-        #table
-        [value]="rows()"
+      <app-data-table
+        [rows]="rows()"
+        [columns]="columns"
         [loading]="loading()"
-        [rowHover]="true"
-        dataKey="id"
-        sortMode="single"
-        [paginator]="rows().length > 10"
-        [rows]="10"
-        [globalFilterFields]="['name', 'alias']"
-        styleClass="p-datatable-sm"
+        [activeId]="activeTenantId()"
+        [searchFields]="['name', 'alias']"
+        searchPlaceholder="Search tenants"
+        emptyMessage="No tenants yet. Create one to get started."
+        loadingMessage="Loading tenants…"
+        (rowSelect)="select($event.tenant)"
       >
-        <ng-template #caption>
-          <div class="table-toolbar">
-            <span class="toolbar-spacer"></span>
-            <p-iconfield iconPosition="left">
-              <p-inputicon styleClass="pi pi-search" />
-              <input
-                pInputText
-                type="search"
-                placeholder="Search tenants"
-                [(ngModel)]="search"
-                (ngModelChange)="table.filterGlobal($event, 'contains')"
-              />
-            </p-iconfield>
-          </div>
-        </ng-template>
-
-        <ng-template #header>
-          <tr>
-            @for (column of columns; track column.field) {
-              <th [pSortableColumn]="column.field">
-                {{ column.header }}
-                <p-sortIcon [field]="column.field" />
-              </th>
-            }
-            <th style="width: 10rem">Actions</th>
-          </tr>
-        </ng-template>
-
-        <ng-template #body let-row>
-          <tr
-            class="tenant-row"
-            [class.row--active]="row.id === activeTenantId()"
-            (click)="select(row.tenant)"
-          >
-            <td class="mono">{{ row.id }}</td>
-            <td>
+        <ng-template #cell let-row let-column="column">
+          @switch (column.field) {
+            @case ('name') {
               {{ row.name }}
               @if (row.id === activeTenantId()) {
                 <p-tag value="active" severity="success" [rounded]="true" />
               }
-            </td>
-            <td>{{ row.alias || '—' }}</td>
-            <td>
+            }
+            @case ('flavors') {
               @if (row.flavors.length) {
                 <div class="flavors">
                   @for (flavor of row.flavors; track flavor) {
@@ -128,32 +77,13 @@ interface TenantRow {
               } @else {
                 <span class="muted">—</span>
               }
-            </td>
-            <td>
-              <p-button
-                label="Open"
-                icon="pi pi-arrow-right"
-                iconPos="right"
-                size="small"
-                [text]="true"
-                (onClick)="select(row.tenant); $event.stopPropagation()"
-              />
-            </td>
-          </tr>
+            }
+            @default {
+              {{ row[column.field] || '—' }}
+            }
+          }
         </ng-template>
-
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="5" class="empty">
-              @if (loading()) {
-                Loading tenants…
-              } @else {
-                No tenants yet. Create one to get started.
-              }
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      </app-data-table>
     </div>
   `,
   styleUrl: './tenant-list.component.scss',
@@ -167,14 +97,12 @@ export class TenantListComponent {
   readonly activeTenantId = this.store.selectSignal(selectRouteTenantId);
   private readonly flavors = this.store.selectSignal(selectFlavors);
 
-  readonly columns = [
-    {field: 'id', header: 'ID'},
+  readonly columns: DataColumn[] = [
+    {field: 'id', header: 'ID', mono: true, width: '5rem'},
     {field: 'name', header: 'Name'},
     {field: 'alias', header: 'Alias'},
-    {field: 'flavors', header: 'Flavors'},
+    {field: 'flavors', header: 'Flavors', noSort: true},
   ];
-
-  search = '';
 
   readonly rows = computed<TenantRow[]>(() => {
     const flavors = this.flavors();

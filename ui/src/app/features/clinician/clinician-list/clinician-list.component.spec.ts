@@ -24,7 +24,7 @@ describe('ClinicianListComponent', () => {
   }
 
   function rows(h: ComponentHarness<ClinicianListComponent>): HTMLElement[] {
-    return h.queryAll<HTMLElement>('tr.clinician-row');
+    return h.queryAll<HTMLElement>('tbody tr');
   }
 
   beforeEach(() => resetFixtureIds());

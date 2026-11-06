@@ -72,7 +72,7 @@ describe('PatientSummaryTableComponent', () => {
     const selected: number[] = [];
     h.component.patientSelect.subscribe((patient) => selected.push(patient.id ?? -1));
 
-    h.queryAll<HTMLElement>('tr.patient-row')[1]?.click();
+    h.queryAll<HTMLElement>('tbody tr')[1]?.click();
 
     expect(selected).toEqual([2]);
   });
@@ -206,7 +206,7 @@ describe('PatientSummaryTableComponent sorting', () => {
     index: number,
   ): string[] {
     return h
-      .queryAll<HTMLElement>('tr.patient-row')
+      .queryAll<HTMLElement>('tbody tr')
       .map((tr) => (tr.children[index]?.textContent ?? '').trim());
   }
 

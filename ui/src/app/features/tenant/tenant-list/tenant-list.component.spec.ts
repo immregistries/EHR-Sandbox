@@ -22,7 +22,7 @@ describe('TenantListComponent', () => {
   }
 
   function rowText(h: ComponentHarness<TenantListComponent>): string[] {
-    return h.queryAll<HTMLElement>('tr.tenant-row').map((tr) => (tr.textContent ?? '').trim());
+    return h.queryAll<HTMLElement>('tbody tr').map((tr) => (tr.textContent ?? '').trim());
   }
 
   beforeEach(() => resetFixtureIds());
@@ -44,7 +44,7 @@ describe('TenantListComponent', () => {
   it('marks the tenant currently in the url as active', async () => {
     const h = await render({tenantId: 2});
 
-    const active = h.queryAll<HTMLElement>('tr.row--active');
+    const active = h.queryAll<HTMLElement>('tbody tr.data-row--active');
 
     expect(active.length).toBe(1);
     expect(active[0].textContent).toContain('PAIN_PERDU Lab');
@@ -65,16 +65,18 @@ describe('TenantListComponent', () => {
     const router = h.fixture.debugElement.injector.get(Router);
     const navigate = spyOn(router, 'navigate');
 
-    h.queryAll<HTMLElement>('tr.tenant-row')[0]?.click();
+    h.queryAll<HTMLElement>('tbody tr')[0]?.click();
 
     expect(navigate).toHaveBeenCalledWith(['/t', 1, 'facilities']);
   });
 
-  it('declares a sortable field for every data column', async () => {
+  it('sorts every column except flavors, which holds a list', async () => {
     const h = await render();
 
     const sortable = h.queryAll<HTMLElement>('thead th.p-datatable-sortable-column');
+    const expected = h.component.columns.filter((column) => !column.noSort);
 
-    expect(sortable.length).toBe(h.component.columns.length);
+    expect(sortable.length).toBe(expected.length);
+    expect(h.component.columns.find((c) => c.field === 'flavors')?.noSort).toBeTrue();
   });
 });
