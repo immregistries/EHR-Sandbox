@@ -5,7 +5,7 @@ import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {selectRouteFacilityId, selectRoutePatientId, selectRouteTenantId} from '../../core/store/router.selectors';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
-import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
+import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
 
 /**
  * Standalone messaging center: VXU tab + QBP tab.
@@ -77,19 +77,6 @@ export class MessagingComponent {
     return pid && pid > 0 ? undefined : undefined;
   });
 
-  readonly vxuKind: MessageKindConfig = {
-    label: 'VXU',
-    placeholder: 'VXU HL7v2 message — generated from patient/vaccinations or pasted',
-    hint: 'VXU carries patient demographics and immunization events. Edit freely before sending.',
-    generate: (ctx) => ctx.patientId > 0 ? this.hl7.getVXUAll(ctx) : this.hl7.getVXUAll(ctx),
-    send: (ctx, vaccId, hl7, regId) => this.hl7.postVXU(ctx, vaccId, hl7, regId),
-  };
-
-  readonly qbpKind: MessageKindConfig = {
-    label: 'QBP',
-    placeholder: 'QBP HL7v2 query — generated from patient or pasted',
-    hint: 'QBP queries the IIS for a patient history. The response is an RSP.',
-    generate: (ctx) => this.hl7.getQBP(ctx),
-    send: (ctx, _vaccId, hl7, regId) => this.hl7.postQBP(ctx, hl7, regId),
-  };
+  readonly vxuKind = vxuKind(this.hl7);
+  readonly qbpKind = qbpKind(this.hl7);
 }

@@ -99,6 +99,29 @@ describe('PatientDashboardComponent', () => {
     expect(h.component.patientTools.some((tool) => tool.action === 'open')).toBeFalse();
   });
 
+  it('opens the HL7 messaging dialog for the current patient', async () => {
+    const h = await render();
+
+    h.component.onTool('hl7');
+    h.detectChanges();
+
+    expect(h.component.messagingOpen()).toBeTrue();
+    expect(h.component.messagingKind().label).toBe('QBP');
+    expect(h.component.messagingContext().patientId).toBe(7);
+  });
+
+  it('opens the HL7 messaging dialog for a vaccination', async () => {
+    const h = await render();
+    const vacc = aVaccinationEvent({id: 99});
+
+    h.component.onVaccinationTool({action: 'hl7', vaccination: vacc});
+    h.detectChanges();
+
+    expect(h.component.messagingOpen()).toBeTrue();
+    expect(h.component.messagingVaccinationId()).toBe(99);
+    expect(h.component.messagingKind().label).toBe('VXU');
+  });
+
   it('returns to the facility dashboard', async () => {
     const h = await render();
     const router = h.fixture.debugElement.injector.get(Router);

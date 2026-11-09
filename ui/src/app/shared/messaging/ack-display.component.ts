@@ -27,7 +27,7 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
       <div class="ack">
         <div class="ack-header">
           @if (a.msa_2) {
-            <p-tag [value]="bucket().text" [severity]="bucket().severity as any" />
+            <p-tag [value]="bucket().text" [severity]="$any(bucket().severity)" />
             <span class="ack-msa">MSA-1: {{ a.msa_2 }}</span>
           }
           @if (a.messageId) {

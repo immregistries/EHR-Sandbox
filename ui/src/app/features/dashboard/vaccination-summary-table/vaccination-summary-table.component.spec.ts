@@ -73,8 +73,10 @@ describe('VaccinationSummaryTableComponent', () => {
 
     h.queryAll<HTMLButtonElement>('button[aria-label="Toggle actions"]')[0]?.click();
     h.detectChanges();
-    h.queryAll<HTMLButtonElement>('app-record-tools button')[0]?.click();
+    h.queryAll<HTMLButtonElement>('app-record-tools button')
+      .find((b) => b.getAttribute('aria-label') === 'HL7v2')
+      ?.click();
 
-    expect(requests).toEqual(['edit:11']);
+    expect(requests).toEqual(['hl7:11']);
   });
 });

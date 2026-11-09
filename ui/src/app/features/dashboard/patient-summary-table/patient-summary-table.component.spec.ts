@@ -112,9 +112,11 @@ describe('PatientSummaryTableComponent', () => {
 
     h.queryAll<HTMLButtonElement>('button[aria-label="Toggle actions"]')[0]?.click();
     h.detectChanges();
-    h.queryAll<HTMLButtonElement>('app-record-tools button')[1]?.click();
+    h.queryAll<HTMLButtonElement>('app-record-tools button')
+      .find((b) => b.getAttribute('aria-label') === 'HL7v2')
+      ?.click();
 
-    expect(requests).toEqual(['edit:1']);
+    expect(requests).toEqual(['hl7:1']);
   });
 });
 

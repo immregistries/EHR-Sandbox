@@ -16,7 +16,11 @@ import {selectRouteFacilityId, selectRouteTenantId,} from '../../core/store/rout
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 import {selectAllVaccinations, selectVaccinationsLoading,} from '../../core/store/vaccination/vaccination.selectors';
 import {MessageService} from 'primeng/api';
+import {Hl7Service} from '../../core/services/fhir/hl7.service';
+import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {RecordToolAction} from '../../shared/components/record-tools/record-tools.component';
+import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
+import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {VaccinationFormComponent} from '../vaccination/vaccination-form/vaccination-form.component';
 import {DashboardPanelComponent} from './dashboard-panel/dashboard-panel.component';
@@ -46,6 +50,7 @@ import {
     PatientFormComponent,
     VaccinationFormComponent,
     DashboardPanelComponent,
+    MessageComposerComponent,
     PatientSummaryTableComponent,
     VaccinationSummaryTableComponent,
   ],
@@ -172,6 +177,24 @@ import {
           }
         </p>
       </app-dashboard-panel>
+
+      <p-dialog
+        [header]="messagingTitle()"
+        [visible]="messagingOpen()"
+        (visibleChange)="messagingOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        styleClass="messaging-dialog"
+      >
+        @if (messagingOpen()) {
+          <app-message-composer
+            [context]="messagingContext()"
+            [kind]="messagingKind()"
+            [vaccinationId]="messagingVaccinationId()"
+          />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './dashboard.component.scss',
@@ -189,10 +212,21 @@ export class DashboardComponent {
   readonly selectedPatientId = this.store.selectSignal(selectCurrentPatientId);
   readonly selectedPatient = this.store.selectSignal(selectCurrentPatient);
 
+  private readonly hl7 = inject(Hl7Service);
+
   readonly formOpen = signal(false);
   readonly editingPatient = signal<EhrPatient | undefined>(undefined);
   readonly vaccinationFormOpen = signal(false);
   readonly editingVaccination = signal<VaccinationEvent | undefined>(undefined);
+
+  // HL7 messaging dialog — one dialog, driven by the tool that opened it.
+  readonly messagingOpen = signal(false);
+  readonly messagingContext = signal<MessagingContext>({tenantId: -1, facilityId: -1, patientId: -1});
+  readonly messagingVaccinationId = signal<number | undefined>(undefined);
+  readonly messagingKind = signal(qbpKind(this.hl7));
+  readonly messagingTitle = computed(() =>
+    this.messagingKind().label === 'QBP' ? 'Send QBP — query by parameter' : 'Send VXU — vaccination update',
+  );
 
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly vaccinationsLoading = this.store.selectSignal(selectVaccinationsLoading);
@@ -283,6 +317,10 @@ export class DashboardComponent {
       this.openEdit(patient);
       return;
     }
+    if (action === 'hl7') {
+      this.openMessaging({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: patient.id!}, undefined, 'qbp');
+      return;
+    }
     this.notImplemented(this.toolName(action));
   }
 
@@ -307,7 +345,22 @@ export class DashboardComponent {
       this.vaccinationFormOpen.set(true);
       return;
     }
+    if (action === 'hl7') {
+      this.openMessaging(
+        {tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: this.selectedPatientId()},
+        vaccination.id,
+        'vxu',
+      );
+      return;
+    }
     this.notImplemented(this.toolName(action));
+  }
+
+  private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {
+    this.messagingContext.set(ctx);
+    this.messagingVaccinationId.set(vaccinationId);
+    this.messagingKind.set(kind === 'vxu' ? vxuKind(this.hl7) : qbpKind(this.hl7));
+    this.messagingOpen.set(true);
   }
 
   openVaccinationCreate(): void {

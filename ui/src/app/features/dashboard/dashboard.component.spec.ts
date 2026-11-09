@@ -98,7 +98,30 @@ describe('DashboardComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/t', 4, 'f', 9, 'dashboard', 'patients', 1]);
   });
 
-  it('reports unmigrated dialogs instead of failing silently', async () => {
+  it('opens the HL7 messaging dialog for a patient QBP', async () => {
+    const h = await render({tenantId: 4, facilityId: 9});
+
+    h.component.onPatientTool({action: 'hl7', patient: patients[0]});
+    h.detectChanges();
+
+    expect(h.component.messagingOpen()).toBeTrue();
+    expect(h.component.messagingContext().patientId).toBe(1);
+    expect(h.component.messagingKind().label).toBe('QBP');
+  });
+
+  it('opens the HL7 messaging dialog for a vaccination VXU', async () => {
+    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
+    const vacc = {id: 11} as any;
+
+    h.component.onVaccinationTool({action: 'hl7', vaccination: vacc});
+    h.detectChanges();
+
+    expect(h.component.messagingOpen()).toBeTrue();
+    expect(h.component.messagingVaccinationId()).toBe(11);
+    expect(h.component.messagingKind().label).toBe('VXU');
+  });
+
+  it('still reports unmigrated dialogs instead of failing silently', async () => {
     const h = await render({tenantId: 4, facilityId: 9});
     const messageService = h.fixture.debugElement.injector.get(MessageService);
     const messages: ToastMessageOptions[] = [];
@@ -106,10 +129,10 @@ describe('DashboardComponent', () => {
       messages.push(message);
     });
 
-    h.component.onPatientTool({action: 'hl7', patient: patients[0]});
+    h.component.onPatientTool({action: 'fhir', patient: patients[0]});
 
     expect(messages.length).toBe(1);
-    expect(messages[0].summary).toContain('HL7v2 messaging');
+    expect(messages[0].summary).toContain('FHIR messaging');
   });
 
   it('dispatches a vaccination refresh', async () => {

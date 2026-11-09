@@ -38,7 +38,7 @@ export const PATIENT_TOOLS: RecordTool[] = [
     pending: true
   },
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit patient', compact: true, pending: true},
-  {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 QBP message', pending: true},
+  {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 QBP message'},
   {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resource', pending: true},
   {action: 'ips', label: 'IPS', icon: 'pi pi-file-export', tooltip: 'Send FHIR IPS bundle', pending: true},
   {
@@ -60,7 +60,7 @@ export const PATIENT_TOOLS: RecordTool[] = [
 
 export const VACCINATION_TOOLS: RecordTool[] = [
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit immunization', compact: true, pending: true},
-  {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 VXU message', pending: true},
+  {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 VXU message'},
   {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resource', pending: true},
   {
     action: 'localCopy',
@@ -88,6 +88,7 @@ export const VACCINATION_TOOLS: RecordTool[] = [
           [text]="tool.compact === true"
           [outlined]="!tool.compact"
           severity="secondary"
+          [disabled]="tool.pending === true"
           [pTooltip]="tool.pending ? tool.tooltip + ' (not implemented yet)' : tool.tooltip"
           tooltipPosition="top"
           [ariaLabel]="tool.label"

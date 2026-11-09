@@ -6,6 +6,10 @@ import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {VaccinationEvent} from '../../../core/models';
+import {Hl7Service} from '../../../core/services/fhir/hl7.service';
+import {MessagingContext} from '../../../core/services/fhir/messaging.service';
+import {qbpKind, vxuKind} from '../../../shared/messaging/hl7-kinds';
+import {MessageComposerComponent} from '../../../shared/messaging/message-composer.component';
 import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {selectFeedbackLoading, selectFeedbacks,} from '../../../core/store/feedback/feedback.selectors';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
@@ -43,6 +47,7 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
     DashboardPanelComponent,
     FeedbackTableComponent,
     HistoryTableComponent,
+    MessageComposerComponent,
     RecordToolsComponent,
     VaccinationSummaryTableComponent,
     PatientFormComponent,
@@ -155,6 +160,24 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
       </p-dialog>
 
       <p-dialog
+        [header]="messagingTitle()"
+        [visible]="messagingOpen()"
+        (visibleChange)="messagingOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        styleClass="messaging-dialog"
+      >
+        @if (messagingOpen()) {
+          <app-message-composer
+            [context]="messagingContext()"
+            [kind]="messagingKind()"
+            [vaccinationId]="messagingVaccinationId()"
+          />
+        }
+      </p-dialog>
+
+      <p-dialog
         [header]="editingVaccination() ? 'Edit immunization' : 'New immunization'"
         [visible]="vaccinationFormOpen()"
         (visibleChange)="vaccinationFormOpen.set($event)"
@@ -190,9 +213,19 @@ export class PatientDashboardComponent {
   readonly feedbackLoading = this.store.selectSignal(selectFeedbackLoading);
   readonly history = this.store.selectSignal(selectPatientHistory);
 
+  private readonly hl7 = inject(Hl7Service);
+
   readonly editOpen = signal(false);
   readonly vaccinationFormOpen = signal(false);
   readonly editingVaccination = signal<VaccinationEvent | undefined>(undefined);
+
+  readonly messagingOpen = signal(false);
+  readonly messagingContext = signal<MessagingContext>({tenantId: -1, facilityId: -1, patientId: -1});
+  readonly messagingVaccinationId = signal<number | undefined>(undefined);
+  readonly messagingKind = signal(qbpKind(this.hl7));
+  readonly messagingTitle = computed(() =>
+    this.messagingKind().label === 'QBP' ? 'Send QBP — query by parameter' : 'Send VXU — vaccination update',
+  );
 
   readonly patientTools = PATIENT_TOOLS.filter((tool) => tool.action !== 'open');
 
@@ -231,6 +264,14 @@ export class PatientDashboardComponent {
       this.editOpen.set(true);
       return;
     }
+    if (action === 'hl7') {
+      this.openMessaging(
+        {tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: this.patientId()},
+        undefined,
+        'qbp',
+      );
+      return;
+    }
     this.notImplemented(action);
   }
 
@@ -240,7 +281,22 @@ export class PatientDashboardComponent {
       this.vaccinationFormOpen.set(true);
       return;
     }
+    if (action === 'hl7') {
+      this.openMessaging(
+        {tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: this.patientId()},
+        vaccination.id,
+        'vxu',
+      );
+      return;
+    }
     this.notImplemented(action);
+  }
+
+  private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {
+    this.messagingContext.set(ctx);
+    this.messagingVaccinationId.set(vaccinationId);
+    this.messagingKind.set(kind === 'vxu' ? vxuKind(this.hl7) : qbpKind(this.hl7));
+    this.messagingOpen.set(true);
   }
 
   openVaccinationCreate(): void {

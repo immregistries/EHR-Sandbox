@@ -32,7 +32,7 @@ import {TooltipModule} from 'primeng/tooltip';
         class="hl7-textarea"
         [placeholder]="placeholder()"
         [value]="hl7()"
-        (input)="hl7.set(($event.target as HTMLTextAreaElement).value)"
+        (input)="onInput($event)"
         [attr.aria-label]="placeholder()"
         spellcheck="false"
       ></textarea>
@@ -62,6 +62,10 @@ export class Hl7EditorComponent {
   readonly hint = input<string | undefined>(undefined);
   /** Loading disables copy (content may be stale). */
   readonly loading = input(false);
+
+  onInput(event: Event): void {
+    this.hl7.set((event.target as HTMLTextAreaElement).value);
+  }
 
   copy(): void {
     navigator.clipboard.writeText(this.hl7());
