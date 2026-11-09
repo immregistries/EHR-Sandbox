@@ -116,13 +116,6 @@ export const NAV_SECTIONS: NavSection[] = [
     scope: 'facility',
     items: [
       {
-        label: 'VXU Step by step',
-        icon: 'pi pi-send',
-        path: ['vxu-steps'],
-        tooltip: 'Build a VXU message step by step',
-        scope: 'facility',
-      },
-      {
         label: 'FHIR',
         icon: 'pi pi-share-alt',
         path: ['fhir'],
@@ -153,6 +146,19 @@ export const NAV_SECTIONS: NavSection[] = [
         tooltip: 'Smart Health Links import',
         scope: 'facility',
         pending: true,
+      },
+    ],
+  },
+  {
+    title: 'HL7 Messaging',
+    scope: 'global',
+    items: [
+      {
+        label: 'VXU Step by step',
+        icon: 'pi pi-send',
+        path: ['/vxu-steps'],
+        tooltip: 'Build a VXU message step by step',
+        scope: 'global',
       },
     ],
   },

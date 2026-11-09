@@ -9,7 +9,7 @@ describe('SidebarComponent', () => {
   it('shows only global items when no tenant is selected', async () => {
     const h = await renderComponent(SidebarComponent, {state: {route: {}}});
 
-    expect(labels(h)).toEqual(['Home', 'Tenants', 'IIS Settings']);
+    expect(labels(h)).toEqual(['Home', 'Tenants', 'IIS Settings', 'VXU Step by step']);
   });
 
   it('adds tenant-scoped items once a tenant is in the url', async () => {
@@ -70,6 +70,7 @@ describe('SidebarComponent', () => {
 
     expect(hrefs).toContain('/home');
     expect(hrefs).toContain('/tenants');
+    expect(hrefs).toContain('/vxu-steps');
   });
 
   it('offers Clinicians as a live tenant destination', async () => {

@@ -26,7 +26,7 @@ import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
         <span class="subtitle">Edit and send HL7v2 messages to the IIS</span>
       </header>
 
-      <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($event as string)">
+      <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
         <p-tablist>
           <p-tab value="vxu">VXU — vaccination update</p-tab>
           <p-tab value="qbp">QBP — query by parameter</p-tab>
@@ -74,9 +74,13 @@ export class MessagingComponent {
 
   readonly vaccinationId = computed<number | undefined>(() => {
     const pid = this.patientId();
-    return pid && pid > 0 ? undefined : undefined;
+    return pid > 0 ? pid : undefined;
   });
 
   readonly vxuKind = vxuKind(this.hl7);
   readonly qbpKind = qbpKind(this.hl7);
+
+  onTabChange(value: string | number): void {
+    this.activeTab.set(String(value));
+  }
 }

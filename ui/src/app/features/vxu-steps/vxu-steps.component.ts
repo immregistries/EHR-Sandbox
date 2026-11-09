@@ -8,7 +8,6 @@ import {EhrPatient, Facility, Tenant, VaccinationEvent} from '../../core/models'
 import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {FacilityActions} from '../../core/store/facility/facility.actions';
-import {PatientActions} from '../../core/store/patient/patient.actions';
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 import {selectAllFacilities} from '../../core/store/facility/facility.selectors';
 import {selectAllPatients} from '../../core/store/patient/patient.selectors';
@@ -16,9 +15,14 @@ import {selectAllVaccinations} from '../../core/store/vaccination/vaccination.se
 import {selectAllTenants} from '../../core/store/tenant/tenant.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../core/store/router.selectors';
 import {DataTableComponent} from '../../shared/components/data-table/data-table.component';
-import {DataColumn} from '../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow} from '../../shared/components/data-table/data-table.model';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
+
+type TenantRow = DataRow & { tenant: Tenant; name: string };
+type FacilityRow = DataRow & { facility: Facility; name: string };
+type PatientRow = DataRow & { patient: EhrPatient; name: string; mrn: string };
+type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: string };
 
 /**
  * Guided VXU wizard: tenant → facility → registry → patient → vacc → send.
@@ -37,7 +41,7 @@ import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
         <span class="subtitle">Build context, pick a patient, create a vaccination, send the VXU</span>
       </header>
 
-      <p-stepper [value]="step()" linear>
+      <p-stepper [value]="step()" [linear]="true">
         <p-step-list>
           <p-step [value]="1">Environment</p-step>
           <p-step [value]="2">Facility</p-step>
@@ -52,7 +56,7 @@ import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
             <ng-template #content let-activateCallback="activateCallback">
               <div class="step-panel">
                 <p>Select a tenant / testing environment.</p>
-                <app-data-table [rows]="tenantRows()" [columns]="tenantCols" [loading]="false" (rowSelect)="pickTenant($event.tenant); activateCallback(2)" />
+                <app-data-table [rows]="tenantRows()" [columns]="tenantCols" [loading]="false" (rowSelect)="onTenantSelect($event); activateCallback(2)" />
                 @if (tenantId() > 0) {
                   <p-button label="Skip — already selected" severity="secondary" [text]="true" (onClick)="activateCallback(2)" />
                 }
@@ -65,7 +69,7 @@ import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
             <ng-template #content let-activateCallback="activateCallback">
               <div class="step-panel">
                 <p>Select a facility.</p>
-                <app-data-table [rows]="facilityRows()" [columns]="facilityCols" [loading]="false" (rowSelect)="pickFacility($event.facility); activateCallback(3)" />
+                <app-data-table [rows]="facilityRows()" [columns]="facilityCols" [loading]="false" (rowSelect)="onFacilitySelect($event); activateCallback(3)" />
                 @if (facilityId() > 0) {
                   <p-button label="Skip — already selected" severity="secondary" [text]="true" (onClick)="activateCallback(3)" />
                 }
@@ -78,7 +82,7 @@ import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
             <ng-template #content let-activateCallback="activateCallback">
               <div class="step-panel">
                 <p>Select a patient (or create one via the facility dashboard).</p>
-                <app-data-table [rows]="patientRows()" [columns]="patientCols" [loading]="false" (rowSelect)="pickPatient($event.patient); activateCallback(4)" />
+                <app-data-table [rows]="patientRows()" [columns]="patientCols" [loading]="false" (rowSelect)="onPatientSelect($event); activateCallback(4)" />
                 @if (chosenPatient()) {
                   <p-button label="Continue" icon="pi pi-arrow-right" (onClick)="activateCallback(4)" />
                 }
@@ -91,7 +95,7 @@ import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
             <ng-template #content let-activateCallback="activateCallback">
               <div class="step-panel">
                 <p>Select a vaccination (or create one via the patient dashboard).</p>
-                <app-data-table [rows]="vaccRows()" [columns]="vaccCols" [loading]="false" (rowSelect)="pickVaccination($event.vaccination); activateCallback(5)" />
+                <app-data-table [rows]="vaccRows()" [columns]="vaccCols" [loading]="false" (rowSelect)="onVaccinationSelect($event); activateCallback(5)" />
                 <div class="step-actions">
                   <p-button label="Skip — send VXU for all vaccinations" severity="secondary" [outlined]="true" (onClick)="pickVaccination(undefined); activateCallback(5)" />
                   @if (chosenVaccination()) {
@@ -146,10 +150,28 @@ export class VxuStepsComponent {
   readonly patientCols: DataColumn[] = [{field: 'name', header: 'Patient'}, {field: 'mrn', header: 'MRN'}];
   readonly vaccCols: DataColumn[] = [{field: 'cvx', header: 'CVX'}, {field: 'date', header: 'Date'}];
 
-  readonly tenantRows = computed(() => this.tenants().map(t => ({id: t.id, tenant: t, name: t.nameDisplay ?? `Tenant ${t.id}`})));
-  readonly facilityRows = computed(() => this.facilities().map(f => ({id: f.id, facility: f, name: f.nameDisplay ?? `Facility ${f.id}`})));
-  readonly patientRows = computed(() => this.patients().map(p => ({id: p.id, patient: p, name: (p.names?.[0]?.nameFirst ?? '') + ' ' + (p.names?.[0]?.nameLast ?? ''), mrn: p.identifiers?.[0]?.value ?? ''})));
-  readonly vaccRows = computed(() => this.vaccinations().map(v => ({id: v.id, vaccination: v, cvx: v.vaccine?.vaccineCvxCode ?? '', date: v.vaccine?.administeredDate ?? ''})));
+  readonly tenantRows = computed<TenantRow[]>(() => this.tenants().map(t => ({
+    id: Number(t.id ?? -1),
+    tenant: t,
+    name: t.nameDisplay ?? `Tenant ${t.id}`
+  })));
+  readonly facilityRows = computed<FacilityRow[]>(() => this.facilities().map(f => ({
+    id: Number(f.id ?? -1),
+    facility: f,
+    name: f.nameDisplay ?? `Facility ${f.id}`
+  })));
+  readonly patientRows = computed<PatientRow[]>(() => this.patients().map(p => ({
+    id: Number(p.id ?? -1),
+    patient: p,
+    name: (p.names?.[0]?.nameFirst ?? '') + ' ' + (p.names?.[0]?.nameLast ?? ''),
+    mrn: p.identifiers?.[0]?.value ?? ''
+  })));
+  readonly vaccRows = computed<VaccRow[]>(() => this.vaccinations().map(v => ({
+    id: Number(v.id ?? -1),
+    vaccination: v,
+    cvx: v.vaccine?.vaccineCvxCode ?? '',
+    date: String(v.vaccine?.administeredDate ?? '')
+  })));
 
   readonly ctx = computed<MessagingContext>(() => ({
     tenantId: this.tenantId(),
@@ -164,20 +186,44 @@ export class VxuStepsComponent {
     send: (ctx, vaccId, hl7, regId) => this.hl7.postVXU(ctx, vaccId, hl7, regId),
   };
 
+  onTenantSelect(row: DataRow): void {
+    this.pickTenant((row as TenantRow).tenant);
+  }
+
+  onFacilitySelect(row: DataRow): void {
+    this.pickFacility((row as FacilityRow).facility);
+  }
+
+  onPatientSelect(row: DataRow): void {
+    this.pickPatient((row as PatientRow).patient);
+  }
+
+  onVaccinationSelect(row: DataRow): void {
+    this.pickVaccination((row as VaccRow).vaccination);
+  }
+
   pickTenant(t: Tenant): void {
     this.store.dispatch({type: '[Tenant] Set Current', tenant: t} as any);
   }
+
   pickFacility(f: Facility): void {
     this.store.dispatch(FacilityActions.loadFacility({tenantId: this.tenantId(), facilityId: f.id!}));
-    this.router.navigate(['/t', this.tenantId(), 'f', f.id, 'vxu-steps']);
+    this.router.navigate(['/vxu-steps']);
   }
+
   pickPatient(p: EhrPatient): void {
     this.chosenPatient.set(p);
-    this.store.dispatch(VaccinationActions.loadVaccinations({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: p.id!}));
+    this.store.dispatch(VaccinationActions.loadVaccinations({
+      tenantId: this.tenantId(),
+      facilityId: this.facilityId(),
+      patientId: p.id!
+    }));
   }
+
   pickVaccination(v: VaccinationEvent | undefined): void {
     this.chosenVaccination.set(v);
   }
+
   done(): void {
     this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'dashboard']);
   }

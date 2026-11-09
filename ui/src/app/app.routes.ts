@@ -40,6 +40,10 @@ export const routes: Routes = [
     component: MainLayoutComponent,
     canActivate: [authGuard],
     children: [
+      {
+        path: 'vxu-steps',
+        loadChildren: () => import('./features/vxu-steps/vxu-steps.routes').then(m => m.VXU_STEPS_ROUTES),
+      },
       ...CONTEXT_FREE_ROUTES,
       {
         path: 't/:tenantId',
@@ -81,10 +85,6 @@ export const routes: Routes = [
               {
                 path: 'messaging',
                 loadChildren: () => import('./features/messaging/messaging.routes').then(m => m.MESSAGING_ROUTES),
-              },
-              {
-                path: 'vxu-steps',
-                loadChildren: () => import('./features/vxu-steps/vxu-steps.routes').then(m => m.VXU_STEPS_ROUTES),
               },
               {path: '', redirectTo: 'dashboard', pathMatch: 'full'},
             ],
