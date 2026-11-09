@@ -1,0 +1,88 @@
+@use 'variables' as v;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  height: 100%;
+  min-height: 0;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: v.$spacing-md;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: v.$spacing-sm;
+
+  h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+}
+
+/** Mirrors the old four-column layout, collapsing on narrow screens. */
+.grid {
+  display: grid;
+  gap: v.$spacing-md;
+  grid-template-columns: repeat(4, 1fr);
+  /* Rows grow with their content; the tallest panel sets the row height. */
+  grid-auto-rows: minmax(280px, max-content);
+  /*
+   * Issues gets its own row: sharing one with the short Actions and Groups
+   * panels sized the row to them and clipped the table.
+   */
+  grid-template-areas:
+    'tools tools groups groups'
+    'issues issues issues issues'
+    'vaccinations vaccinations forecast forecast'
+    'history history history history';
+  min-height: 0;
+}
+
+.panel--tools { grid-area: tools; }
+.panel--groups { grid-area: groups; }
+.panel--issues { grid-area: issues; }
+.panel--vaccinations { grid-area: vaccinations; }
+.panel--forecast { grid-area: forecast; }
+.panel--history { grid-area: history; }
+
+.panel {
+  min-width: 0;
+  min-height: 0;
+}
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: v.$spacing-xs;
+  padding: v.$spacing-md;
+}
+
+.placeholder {
+  margin: 0;
+  padding: v.$spacing-lg v.$spacing-sm;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--app-text-muted);
+}
+
+@media (max-width: v.$breakpoint-lg) {
+  .grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'tools'
+      'groups'
+      'issues'
+      'vaccinations'
+      'forecast'
+      'history';
+  }
+}

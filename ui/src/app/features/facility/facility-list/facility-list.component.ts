@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
@@ -6,8 +6,10 @@ import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Facility} from '../../../core/models';
+import {DialogModule} from 'primeng/dialog';
 import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
 import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {FacilityFormComponent} from '../facility-form/facility-form.component';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {selectAllFacilities, selectFacilitiesLoading,} from '../../../core/store/facility/facility.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
@@ -29,7 +31,7 @@ interface FacilityRow extends DataRow {
 @Component({
   selector: 'app-facility-list',
   standalone: true,
-  imports: [ButtonModule, TagModule, TooltipModule, DataTableComponent],
+  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DataTableComponent, FacilityFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -75,6 +77,19 @@ interface FacilityRow extends DataRow {
           }
         </ng-template>
       </app-data-table>
+
+      <p-dialog
+        header="New facility"
+        [visible]="formOpen()"
+        (visibleChange)="formOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+      >
+        @if (formOpen()) {
+          <app-facility-form (saved)="onSaved()" (cancelled)="formOpen.set(false)" />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './facility-list.component.scss',
@@ -122,12 +137,14 @@ export class FacilityListComponent {
     this.router.navigate(['/t', this.tenantId(), 'f', facility.id, 'dashboard']);
   }
 
+  readonly formOpen = signal(false);
+
   create(): void {
-    this.messageService.add({
-      severity: 'info',
-      summary: 'Facility creation is not available yet',
-      detail: 'This dialog has not been migrated to the new UI yet.',
-      life: 3500,
-    });
+    this.formOpen.set(true);
+  }
+
+  onSaved(): void {
+    this.formOpen.set(false);
+    this.store.dispatch(FacilityActions.refresh());
   }
 }

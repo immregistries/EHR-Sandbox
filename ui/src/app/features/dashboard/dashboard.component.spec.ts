@@ -77,12 +77,23 @@ describe('DashboardComponent', () => {
     ]);
   });
 
-  it('treats the open tool as a selection rather than a dialog', async () => {
+  it('opens the patient dashboard from the open tool', async () => {
     const h = await render({tenantId: 4, facilityId: 9});
     const router = h.fixture.debugElement.injector.get(Router);
     const navigate = spyOn(router, 'navigate');
 
     h.component.onPatientTool({action: 'open', patient: patients[0]});
+
+    // The patient's own dashboard, not inline selection.
+    expect(navigate).toHaveBeenCalledWith(['/t', 4, 'f', 9, 'patients', 1]);
+  });
+
+  it('still selects inline when a row is clicked', async () => {
+    const h = await render({tenantId: 4, facilityId: 9});
+    const router = h.fixture.debugElement.injector.get(Router);
+    const navigate = spyOn(router, 'navigate');
+
+    h.component.selectPatient(patients[0]);
 
     expect(navigate).toHaveBeenCalledWith(['/t', 4, 'f', 9, 'dashboard', 'patients', 1]);
   });

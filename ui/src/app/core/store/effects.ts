@@ -2,6 +2,7 @@ import {AuthEffects} from './auth/auth.effects';
 import {ClinicianEffects} from './clinician/clinician.effects';
 import {CodeMapsEffects} from './code-maps/code-maps.effects';
 import {ContextEffects} from './context.effects';
+import {FeedbackEffects} from './feedback/feedback.effects';
 import {FacilityEffects} from './facility/facility.effects';
 import {PatientEffects} from './patient/patient.effects';
 import {RegistryEffects} from './registry/registry.effects';
@@ -18,4 +19,5 @@ export const appEffects = [
   RegistryEffects,
   CodeMapsEffects,
   ClinicianEffects,
+  FeedbackEffects,
 ];

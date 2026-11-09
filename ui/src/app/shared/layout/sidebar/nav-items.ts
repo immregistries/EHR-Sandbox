@@ -95,6 +95,13 @@ export const NAV_SECTIONS: NavSection[] = [
         scope: 'facility',
       },
       {
+        label: 'Facility details',
+        icon: 'pi pi-building-columns',
+        path: ['facility'],
+        tooltip: 'This facility, its children and its issues',
+        scope: 'facility',
+      },
+      {
         label: 'Groups',
         icon: 'pi pi-clone',
         path: ['groups'],

@@ -269,7 +269,14 @@ export class DashboardComponent {
 
   onPatientTool({action, patient}: PatientToolRequest): void {
     if (action === 'open') {
-      this.selectPatient(patient);
+      this.router.navigate([
+        '/t',
+        this.tenantId(),
+        'f',
+        this.facilityId(),
+        'patients',
+        patient.id,
+      ]);
       return;
     }
     if (action === 'edit') {

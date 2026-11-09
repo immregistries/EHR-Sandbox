@@ -67,6 +67,13 @@ export const routes: Routes = [
                   import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
               },
               {
+                path: 'facility',
+                loadComponent: () =>
+                  import(
+                    './features/facility/facility-dashboard/facility-dashboard.component'
+                    ).then((m) => m.FacilityDashboardComponent),
+              },
+              {
                 path: 'patients',
                 loadChildren: () =>
                   import('./features/patient/patient.routes').then((m) => m.PATIENT_ROUTES),
