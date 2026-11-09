@@ -21,6 +21,8 @@ import {selectAllVaccinations} from '../../core/store/vaccination/vaccination.se
 import {selectAllTenants} from '../../core/store/tenant/tenant.selectors';
 import {TenantFormComponent} from '../tenant/tenant-form/tenant-form.component';
 import {FacilityFormComponent} from '../facility/facility-form/facility-form.component';
+import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
+import {VaccinationFormComponent} from '../vaccination/vaccination-form/vaccination-form.component';
 import {DataTableComponent} from '../../shared/components/data-table/data-table.component';
 import {DataColumn, DataRow} from '../../shared/components/data-table/data-table.model';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
@@ -44,7 +46,7 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
 @Component({
   selector: 'app-vxu-steps',
   standalone: true,
-  imports: [ButtonModule, CardModule, DialogModule, StepperModule, TagModule, DataTableComponent, MessageComposerComponent, TenantFormComponent, FacilityFormComponent, RegistryFormComponent, RegistryCheckComponent],
+  imports: [ButtonModule, CardModule, DialogModule, StepperModule, TagModule, DataTableComponent, MessageComposerComponent, TenantFormComponent, FacilityFormComponent, PatientFormComponent, VaccinationFormComponent, RegistryFormComponent, RegistryCheckComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page vxu-steps">
@@ -146,7 +148,12 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
           <p-step-panel [value]="4">
             <ng-template #content let-activateCallback="activateCallback">
               <div class="step-panel">
-                <p>Select a patient (or create one via the facility dashboard).</p>
+                <div class="step-header-row">
+                  <p>Select a patient.</p>
+                  @if (chosenFacility()) {
+                    <p-button label="New patient" icon="pi pi-plus" severity="secondary" [outlined]="true" size="small" (onClick)="patientFormOpen.set(true)" />
+                  }
+                </div>
                 @if (!chosenFacility()) {
                   <p class="hint">Pick a facility first.</p>
                 } @else {
@@ -163,7 +170,12 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
           <p-step-panel [value]="5">
             <ng-template #content let-activateCallback="activateCallback">
               <div class="step-panel">
-                <p>Select a vaccination (or create one via the patient dashboard).</p>
+                <div class="step-header-row">
+                  <p>Select a vaccination.</p>
+                  @if (chosenPatient()) {
+                    <p-button label="New immunization" icon="pi pi-plus" severity="secondary" [outlined]="true" size="small" (onClick)="vaccinationFormOpen.set(true)" />
+                  }
+                </div>
                 @if (!chosenPatient()) {
                   <p class="hint">Pick a patient first.</p>
                 } @else {
@@ -205,6 +217,18 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
 
       <p-dialog header="New facility" [visible]="facilityFormOpen()" (visibleChange)="facilityFormOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog">
         @if (facilityFormOpen()) { <app-facility-form [tenantId]="chosenTenant()?.id" (saved)="onFacilityCreated($event)" (cancelled)="facilityFormOpen.set(false)" /> }
+      </p-dialog>
+
+      <p-dialog header="New patient" [visible]="patientFormOpen()" (visibleChange)="patientFormOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog">
+        @if (patientFormOpen()) {
+          <app-patient-form [tenantId]="ctx().tenantId" [facilityId]="ctx().facilityId" (saved)="onPatientCreated($event)" (cancelled)="patientFormOpen.set(false)" />
+        }
+      </p-dialog>
+
+      <p-dialog header="New immunization" [visible]="vaccinationFormOpen()" (visibleChange)="vaccinationFormOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog">
+        @if (vaccinationFormOpen()) {
+          <app-vaccination-form [tenantId]="ctx().tenantId" [facilityId]="ctx().facilityId" [patientId]="ctx().patientId" (saved)="onVaccinationCreated($event)" (cancelled)="vaccinationFormOpen.set(false)" />
+        }
       </p-dialog>
     </div>
   `,
@@ -401,6 +425,8 @@ export class VxuStepsComponent {
 
   readonly tenantFormOpen = signal(false);
   readonly facilityFormOpen = signal(false);
+  readonly patientFormOpen = signal(false);
+  readonly vaccinationFormOpen = signal(false);
 
   onTenantCreated(tenant: Tenant): void {
     this.tenantFormOpen.set(false);
@@ -412,6 +438,40 @@ export class VxuStepsComponent {
     this.facilityFormOpen.set(false);
     this.pickFacility(facility);
     this.store.dispatch(FacilityActions.refresh());
+  }
+
+  onPatientCreated(saved: EhrPatient | number): void {
+    this.patientFormOpen.set(false);
+    if (typeof saved === 'number') {
+      // Created via POST, backend returns an id — refresh and let the user pick.
+      this.store.dispatch(PatientActions.refresh());
+      if (this.chosenTenant()?.id !== undefined && this.chosenFacility()?.id !== undefined) {
+        this.store.dispatch(PatientActions.loadPatients({
+          tenantId: this.chosenTenant()!.id,
+          facilityId: this.chosenFacility()!.id!
+        }));
+      }
+    } else {
+      this.pickPatient(saved);
+      this.store.dispatch(PatientActions.refresh());
+    }
+  }
+
+  onVaccinationCreated(saved: VaccinationEvent | number): void {
+    this.vaccinationFormOpen.set(false);
+    if (typeof saved === 'number') {
+      this.store.dispatch(VaccinationActions.refresh());
+      if (this.chosenTenant()?.id !== undefined && this.chosenFacility()?.id !== undefined && this.chosenPatient()?.id !== undefined) {
+        this.store.dispatch(VaccinationActions.loadVaccinations({
+          tenantId: this.chosenTenant()!.id,
+          facilityId: this.chosenFacility()!.id!,
+          patientId: this.chosenPatient()!.id!,
+        }));
+      }
+    } else {
+      this.pickVaccination(saved);
+      this.store.dispatch(VaccinationActions.refresh());
+    }
   }
 
   done(): void {

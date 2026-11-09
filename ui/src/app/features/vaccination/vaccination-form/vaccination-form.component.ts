@@ -92,6 +92,13 @@ export class VaccinationFormComponent {
 
   readonly vaccination = input<VaccinationEvent | undefined>(undefined);
   readonly issues = input<Feedback[]>([]);
+  /**
+   * Explicit ids for use on global routes (e.g. /vxu-steps) where no context
+   * lives in the url; when not supplied the router ids win.
+   */
+  readonly tenantId = input<number | undefined>(undefined);
+  readonly facilityId = input<number | undefined>(undefined);
+  readonly patientId = input<number | undefined>(undefined);
 
   readonly saved = output<VaccinationEvent | number>();
   readonly cancelled = output<void>();
@@ -100,9 +107,12 @@ export class VaccinationFormComponent {
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
 
-  private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
-  private readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
-  private readonly patientId = this.store.selectSignal(selectRoutePatientId);
+  private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly routeFacilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly routePatientId = this.store.selectSignal(selectRoutePatientId);
+  private readonly effectiveTenantId = computed(() => this.tenantId() ?? this.routeTenantId());
+  private readonly effectiveFacilityId = computed(() => this.facilityId() ?? this.routeFacilityId());
+  private readonly effectivePatientId = computed(() => this.patientId() ?? this.routePatientId());
 
   readonly isCreating = computed(() => this.vaccination() === undefined);
 
@@ -150,7 +160,7 @@ export class VaccinationFormComponent {
 
   fillRandom(): void {
     this.vaccinationService
-      .readRandom(this.tenantId(), this.facilityId(), this.patientId())
+      .readRandom(this.effectiveTenantId(), this.effectiveFacilityId(), this.effectivePatientId())
       .subscribe((vaccination) => this.engine.reset(this.form(), this.config, vaccination));
   }
 
@@ -177,7 +187,7 @@ export class VaccinationFormComponent {
 
     if (existing?.id) {
       this.vaccinationService
-        .putVaccination(this.tenantId(), this.facilityId(), this.patientId(), {
+        .putVaccination(this.effectiveTenantId(), this.effectiveFacilityId(), this.effectivePatientId(), {
           ...value,
           id: existing.id,
         } as VaccinationEvent)
@@ -192,7 +202,7 @@ export class VaccinationFormComponent {
     }
 
     this.vaccinationService
-      .postVaccination(this.tenantId(), this.facilityId(), this.patientId(), value as VaccinationEvent)
+      .postVaccination(this.effectiveTenantId(), this.effectiveFacilityId(), this.effectivePatientId(), value as VaccinationEvent)
       .subscribe({
         next: (response) => {
           this.saving.set(false);

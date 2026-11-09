@@ -95,6 +95,12 @@ export class PatientFormComponent {
   readonly issues = input<Feedback[]>([]);
   /** A record to compare against, shown as "Previously:" hints. */
   readonly comparedPatient = input<EhrPatient | undefined>(undefined);
+  /**
+   * Explicit ids for use on global routes (e.g. /vxu-steps) where no
+   * tenant/facility lives in the url; when not supplied the router ids win.
+   */
+  readonly tenantId = input<number | undefined>(undefined);
+  readonly facilityId = input<number | undefined>(undefined);
 
   readonly saved = output<EhrPatient | number>();
   readonly cancelled = output<void>();
@@ -110,8 +116,10 @@ export class PatientFormComponent {
   readonly liftRequired = signal(false);
   readonly saveError = signal<string | null>(null);
 
-  private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
-  private readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly routeFacilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly effectiveTenantId = computed(() => this.tenantId() ?? this.routeTenantId());
+  private readonly effectiveFacilityId = computed(() => this.facilityId() ?? this.routeFacilityId());
   // selectSignal must be called in an injection context, never inside a
   // computed — doing so creates a new subscription on every recomputation.
   private readonly tenant = this.store.selectSignal(selectCurrentTenant);
@@ -156,7 +164,7 @@ export class PatientFormComponent {
 
   fillRandom(): void {
     this.patientService
-      .readRandom(this.tenantId(), this.facilityId())
+      .readRandom(this.effectiveTenantId(), this.effectiveFacilityId())
       .subscribe((patient) => this.engine.reset(this.form(), this.config(), patient));
   }
 
@@ -181,7 +189,7 @@ export class PatientFormComponent {
 
     if (existing?.id) {
       this.patientService
-        .putPatient(this.tenantId(), this.facilityId(), {...value, id: existing.id} as EhrPatient)
+        .putPatient(this.effectiveTenantId(), this.effectiveFacilityId(), {...value, id: existing.id} as EhrPatient)
         .subscribe({
           next: (saved) => {
             this.saving.set(false);
@@ -193,7 +201,7 @@ export class PatientFormComponent {
     }
 
     this.patientService
-      .postPatient(this.tenantId(), this.facilityId(), value as EhrPatient)
+      .postPatient(this.effectiveTenantId(), this.effectiveFacilityId(), value as EhrPatient)
       .subscribe({
         next: (response) => {
           this.saving.set(false);
