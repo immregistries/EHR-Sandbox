@@ -95,6 +95,8 @@ export class FacilityFormComponent {
   private readonly facilityService = inject(FacilityService);
 
   readonly facility = input<Facility | undefined>(undefined);
+  /** Override for global routes (VXU wizard) where no tenantId lives in the url. */
+  readonly tenantId = input<number | undefined>(undefined);
 
   readonly saved = output<Facility>();
   readonly cancelled = output<void>();
@@ -104,7 +106,9 @@ export class FacilityFormComponent {
   readonly saveError = signal<string | null>(null);
   readonly populate = signal(false);
 
-  private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
+  /** Effective tenantId — explicit input wins, otherwise the route. */
+  readonly effectiveTenantId = computed(() => this.tenantId() ?? this.routeTenantId());
   private readonly facilities = this.store.selectSignal(selectAllFacilities);
 
   readonly isCreating = computed(() => this.facility() === undefined);
@@ -144,7 +148,7 @@ export class FacilityFormComponent {
 
   fillRandom(): void {
     this.facilityService
-      .getRandom(this.tenantId())
+      .getRandom(this.effectiveTenantId())
       .subscribe((facility) => this.engine.reset(this.form(), this.resolvedConfig(), this.normalise(facility)));
   }
 
@@ -164,8 +168,8 @@ export class FacilityFormComponent {
     this.saveError.set(null);
 
     const request = existing?.id
-      ? this.facilityService.putFacility(this.tenantId(), {...value, id: existing.id} as Facility)
-      : this.facilityService.postFacility(this.tenantId(), value as Facility, this.populate());
+      ? this.facilityService.putFacility(this.effectiveTenantId(), {...value, id: existing.id} as Facility)
+      : this.facilityService.postFacility(this.effectiveTenantId(), value as Facility, this.populate());
 
     request.subscribe({
       next: (response) => {

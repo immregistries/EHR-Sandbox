@@ -6,7 +6,6 @@ import {MessageModule} from 'primeng/message';
 import {ProgressBarModule} from 'primeng/progressbar';
 import {SelectModule} from 'primeng/select';
 import {AcknowledgementObject, Feedback, ImmunizationRegistry} from '../../core/models';
-import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {ImmunizationRegistryService} from '../../core/services/immunization-registry.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {AckDisplayComponent} from './ack-display.component';
@@ -35,26 +34,28 @@ import {MessageKindConfig} from './message-kind.config';
         <p-progressbar mode="indeterminate" [style]="{height: '3px'}" />
       }
 
-      <div class="composer-options">
-        <div class="composer-registry">
-          <label for="composer-registry">Target IIS</label>
-          <p-select
-            inputId="composer-registry"
-            [options]="registryOptions()"
-            optionLabel="name"
-            optionValue="id"
-            [ngModel]="selectedRegistryId()"
-            (ngModelChange)="selectedRegistryId.set($event)"
-            placeholder="Default registry"
-            [showClear]="true"
-            styleClass="w-full"
-          />
+      @if (showRegistryControls()) {
+        <div class="composer-options">
+          <div class="composer-registry">
+            <label for="composer-registry">Target IIS</label>
+            <p-select
+              inputId="composer-registry"
+              [options]="registryOptions()"
+              optionLabel="name"
+              optionValue="id"
+              [ngModel]="selectedRegistryId()"
+              (ngModelChange)="selectedRegistryId.set($event)"
+              placeholder="Default registry"
+              [showClear]="true"
+              styleClass="w-full"
+            />
+          </div>
+          <div class="composer-msh6">
+            <p-checkbox inputId="composer-msh6" [binary]="true" [(ngModel)]="rewriteMsh6" />
+            <label for="composer-msh6">Update MSH-6 on registry change</label>
+          </div>
         </div>
-        <div class="composer-msh6">
-          <p-checkbox inputId="composer-msh6" [binary]="true" [(ngModel)]="rewriteMsh6" />
-          <label for="composer-msh6">Update MSH-6 on registry change</label>
-        </div>
-      </div>
+      }
 
       <app-hl7-editor [(hl7)]="hl7" [placeholder]="kind().placeholder" [hint]="kind().hint" [loading]="loadingMessage()" />
 
@@ -88,6 +89,8 @@ export class MessageComposerComponent {
   readonly kind = input.required<MessageKindConfig>();
   readonly vaccinationId = input<number | undefined>(undefined);
   readonly initialHl7 = input<string | undefined>(undefined);
+  /** Hides the Target IIS + MSH-6 controls (VXU wizard owns its own IIS step). */
+  readonly showRegistryControls = input(true);
 
   readonly hl7 = signal('');
   readonly sending = signal(false);
@@ -107,7 +110,8 @@ export class MessageComposerComponent {
     // Load registries once
     this.registryService.readImmRegistries().subscribe({
       next: (regs) => this.registries.set(regs),
-      error: () => {},
+      error: () => {
+      },
     });
 
     // Pre-fill from kind.generate or initialHl7 when kind/context changes
@@ -116,8 +120,14 @@ export class MessageComposerComponent {
       const ctx = this.context();
       const vaccId = this.vaccinationId();
       const initial = this.initialHl7();
-      if (initial !== undefined) { this.hl7.set(initial); return; }
-      if (!kind.generate) { this.hl7.set(''); return; }
+      if (initial !== undefined) {
+        this.hl7.set(initial);
+        return;
+      }
+      if (!kind.generate) {
+        this.hl7.set('');
+        return;
+      }
       this.loadingMessage.set(true);
       this.error.set(null);
       kind.generate(ctx, vaccId).subscribe({
@@ -152,7 +162,10 @@ export class MessageComposerComponent {
     this.error.set(null);
     this.ack.set(undefined);
     kind.send(ctx, vaccId, this.hl7(), registryId).subscribe({
-      next: (a) => { this.ack.set(a); this.sending.set(false); },
+      next: (a) => {
+        this.ack.set(a);
+        this.sending.set(false);
+      },
       error: (err) => {
         const msg = err?.error?.error ?? err?.error?.message ?? err?.message ?? 'Send failed';
         this.error.set(typeof err?.error === 'string' ? err.error : msg);
@@ -171,7 +184,10 @@ export class MessageComposerComponent {
     if (kind.generate) {
       this.loadingMessage.set(true);
       kind.generate(ctx, vaccId).subscribe({
-        next: (msg) => { this.hl7.set(this.applyMsh6(msg)); this.loadingMessage.set(false); },
+        next: (msg) => {
+          this.hl7.set(this.applyMsh6(msg));
+          this.loadingMessage.set(false);
+        },
         error: () => this.loadingMessage.set(false),
       });
     } else {

@@ -1,7 +1,8 @@
-import {ChangeDetectionStrategy, Component, computed, inject} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
+import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Tenant} from '../../../core/models';
@@ -10,6 +11,7 @@ import {DataColumn, DataRow} from '../../../shared/components/data-table/data-ta
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../core/store/tenant/tenant.selectors';
+import {TenantFormComponent} from '../tenant-form/tenant-form.component';
 
 interface TenantRow extends DataRow {
   tenant: Tenant;
@@ -26,7 +28,7 @@ interface TenantRow extends DataRow {
 @Component({
   selector: 'app-tenant-list',
   standalone: true,
-  imports: [ButtonModule, TagModule, TooltipModule, DataTableComponent],
+  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DataTableComponent, TenantFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -84,6 +86,12 @@ interface TenantRow extends DataRow {
           }
         </ng-template>
       </app-data-table>
+
+      <p-dialog header="New tenant" [visible]="formOpen()" (visibleChange)="formOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog">
+        @if (formOpen()) {
+          <app-tenant-form (saved)="onSaved($event)" (cancelled)="formOpen.set(false)" />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './tenant-list.component.scss',
@@ -130,7 +138,17 @@ export class TenantListComponent {
     this.router.navigate(['/t', tenant.id, 'facilities']);
   }
 
+  readonly formOpen = signal(false);
+
   create(): void {
-    this.router.navigate(['/tenants'], {queryParams: {create: 1}});
+    this.formOpen.set(true);
+  }
+
+  onSaved(tenant: Tenant): void {
+    this.formOpen.set(false);
+    this.store.dispatch(TenantActions.refresh());
+    if (tenant.id) {
+      this.router.navigate(['/t', tenant.id, 'facilities']);
+    }
   }
 }
