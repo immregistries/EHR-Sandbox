@@ -121,7 +121,6 @@ export const NAV_SECTIONS: NavSection[] = [
         path: ['vxu-steps'],
         tooltip: 'Build a VXU message step by step',
         scope: 'facility',
-        pending: true,
       },
       {
         label: 'FHIR',
