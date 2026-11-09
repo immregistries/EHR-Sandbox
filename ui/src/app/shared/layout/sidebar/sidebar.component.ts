@@ -98,6 +98,10 @@ export class SidebarComponent {
       case 'tenant':
         return ['/t', tenantId, ...item.path];
       case 'facility':
+        // Sections with facility scope are hidden when facilityId is -1, so
+        // this branch should not be taken while visible — but returning a
+        // non-navigating link avoids a surprising redirect if it is.
+        if (facilityId <= 0) return [];
         return ['/t', tenantId, 'f', facilityId, ...item.path];
       default:
         // Context-free pages keep the deepest prefix currently selected, so
