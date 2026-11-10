@@ -13,10 +13,11 @@ import {FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
 import {MessageModule} from 'primeng/message';
-import {EhrGroup} from '../../../core/models';
+import {EhrGroup, ImmunizationRegistry} from '../../../core/models';
 import {GroupService} from '../../../core/services/group.service';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
-import {selectCurrentRegistry} from '../../../core/store/registry/registry.selectors';
+import {RegistryActions} from '../../../core/store/registry/registry.actions';
+import {selectAllRegistries, selectCurrentRegistry} from '../../../core/store/registry/registry.selectors';
 import {FormConfig} from '../../../shared/forms/form-config';
 import {FormEngineService} from '../../../shared/forms/form-engine.service';
 import {EntityFormComponent} from '../../../shared/forms/entity-form.component';
@@ -31,7 +32,7 @@ import {GROUP_FORM_CONFIG} from './group-form.config';
   template: `
     <form class="group-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
-        <app-entity-form [config]="GROUP_FORM_CONFIG" [form]="form()" [liftRequired]="liftRequired()" (jsonChange)="applyJson($event)" />
+        <app-entity-form [config]="resolvedConfig()" [form]="form()" [liftRequired]="liftRequired()" (jsonChange)="applyJson($event)" />
         @if (saveError(); as error) {
           <p-message severity="error" [text]="error" styleClass="full-width" />
         }
@@ -63,17 +64,40 @@ export class GroupFormComponent {
 
   private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   private readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly registries = this.store.selectSignal(selectAllRegistries);
   private readonly currentRegistry = this.store.selectSignal(selectCurrentRegistry);
 
+  readonly resolvedConfig = computed<FormConfig<EhrGroup>>(() => {
+    const options = this.registries().map((r) => ({
+      code: String(r.id),
+      display: r.name ?? `Registry ${r.id}`,
+    }));
+    return GROUP_FORM_CONFIG.map((card) => {
+      if (card.title !== 'Group definition') return card;
+      return {
+        ...card,
+        fields: card.fields.map((field) =>
+          field.attributeName === 'immunizationRegistry' ? {...field, options} : field,
+        ),
+      };
+    });
+  });
+
   readonly form = linkedSignal<FormConfig<EhrGroup>, FormGroup>({
-    source: () => GROUP_FORM_CONFIG,
+    source: () => this.resolvedConfig(),
     computation: (config, previous) =>
-      this.engine.build(config, (previous?.value?.getRawValue() as Partial<EhrGroup>) ?? this.group() ?? {}),
+      this.engine.build(
+        config,
+        (previous?.value?.getRawValue() as Partial<EhrGroup>) ?? this.normalise(this.group()),
+      ),
   });
 
   constructor() {
+    // Prime the registry list so the IIS select has options even when the
+    // user lands directly on /groups without visiting a wizard or settings.
+    this.store.dispatch(RegistryActions.loadRegistries());
     effect(() => {
-      this.engine.reset(this.form(), GROUP_FORM_CONFIG, this.group() ?? {});
+      this.engine.reset(this.form(), this.resolvedConfig(), this.normalise(this.group()));
     });
   }
 
@@ -85,12 +109,25 @@ export class GroupFormComponent {
       // Keep the current registry if one is selected.
       const keep = this.group()?.immunizationRegistry ?? this.currentRegistry();
       if (keep) random.immunizationRegistry = keep;
-      this.engine.reset(this.form(), GROUP_FORM_CONFIG, random);
+      this.engine.reset(this.form(), this.resolvedConfig(), this.normalise(random));
     });
   }
 
   applyJson(value: Record<string, unknown>): void {
-    this.engine.reset(this.form(), GROUP_FORM_CONFIG, value as Partial<EhrGroup>);
+    this.engine.reset(this.form(), this.resolvedConfig(), this.normalise(value as Partial<EhrGroup>));
+  }
+
+  private normalise(group: Partial<EhrGroup> | undefined): Partial<EhrGroup> {
+    if (!group) return {};
+    const reg = group.immunizationRegistry;
+    const regId = reg && typeof reg === 'object' ? String((reg as ImmunizationRegistry).id) : (reg as unknown as string | undefined);
+    return {...group, immunizationRegistry: regId as unknown as ImmunizationRegistry};
+  }
+
+  private denormalise(raw: Partial<EhrGroup>): Partial<EhrGroup> {
+    const regRaw = raw.immunizationRegistry as unknown as string | null | undefined;
+    const immunizationRegistry = regRaw ? ({id: Number(regRaw)} as unknown as ImmunizationRegistry) : undefined;
+    return {...raw, immunizationRegistry};
   }
 
   submit(): void {
@@ -98,7 +135,8 @@ export class GroupFormComponent {
       this.form().markAllAsTouched();
       return;
     }
-    const value = this.engine.toEntity<EhrGroup>(this.form(), GROUP_FORM_CONFIG);
+    const raw = this.engine.toEntity<EhrGroup>(this.form(), this.resolvedConfig());
+    const value = this.denormalise(raw) as EhrGroup;
     const existing = this.group();
     this.saving.set(true);
     this.saveError.set(null);

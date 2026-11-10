@@ -17,6 +17,12 @@ export const GROUP_FORM_CONFIG: FormCard<EhrGroup>[] = [
       {type: FormType.text, title: 'Description', attributeName: 'description'},
       {type: FormType.text, title: 'Type', attributeName: 'type'},
       {type: FormType.text, title: 'Code', attributeName: 'code'},
+      {
+        type: FormType.select,
+        title: 'IIS',
+        attributeName: 'immunizationRegistry',
+        options: [],
+      },
     ],
   },
   {
