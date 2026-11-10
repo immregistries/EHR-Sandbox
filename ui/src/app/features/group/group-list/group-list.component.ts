@@ -7,6 +7,7 @@ import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {EhrGroup} from '../../../core/models';
+import {FhirResourceService} from '../../../core/services/fhir/fhir-resource.service';
 import {GroupService} from '../../../core/services/group.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/group.selectors';
@@ -74,7 +75,7 @@ interface GroupRow extends DataRow {
             }
             <div class="group-tools">
               <p-button label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="openEdit(row.group)" />
-              <p-button label="FHIR" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('FHIR resource')" />
+              <p-button label="FHIR" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" (onClick)="viewFhirResource(row.group)" />
               <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="refreshGroup(row.group)" />
               <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" (onClick)="addPatient(row.group)" />
               <p-button label="Dashboard" icon="pi pi-external-link" size="small" severity="secondary" [text]="true" (onClick)="openDashboard(row.group)" />
@@ -109,6 +110,10 @@ interface GroupRow extends DataRow {
           <app-group-picker [groupId]="pickerGroupId()" (added)="onPickerAdded()" (cancelled)="pickerOpen.set(false)" />
         }
       </p-dialog>
+
+      <p-dialog header="FHIR resource" [visible]="jsonOpen()" (visibleChange)="jsonOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog" [style]="{width: 'min(900px, 96vw)'}">
+        <pre class="json-view">{{ jsonText() }}</pre>
+      </p-dialog>
     </div>
   `,
   styleUrl: './group-list.component.scss',
@@ -118,6 +123,7 @@ export class GroupListComponent {
   private readonly router = inject(Router);
   private readonly messageService = inject(MessageService);
   private readonly groupService = inject(GroupService);
+  private readonly fhirResourceService = inject(FhirResourceService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
@@ -153,6 +159,8 @@ export class GroupListComponent {
   readonly activeId = signal(-1);
   readonly pickerOpen = signal(false);
   readonly pickerGroupId = signal(-1);
+  readonly jsonOpen = signal(false);
+  readonly jsonText = signal('');
 
   constructor() {
     effect(() => {
@@ -186,6 +194,17 @@ export class GroupListComponent {
     if (!group.id) return;
     this.pickerGroupId.set(group.id);
     this.pickerOpen.set(true);
+  }
+
+  viewFhirResource(group: EhrGroup): void {
+    const gid = group.id;
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (!gid || tid <= 0 || fid <= 0) return;
+    this.fhirResourceService.getGroupResource(tid, fid, gid).subscribe({
+      next: (resource) => { this.jsonText.set(resource); this.jsonOpen.set(true); },
+      error: (err) => this.messageService.add({severity: 'error', summary: 'FHIR resource failed', detail: err?.message ?? String(err), life: 3500}),
+    });
   }
 
   onPickerAdded(): void {
