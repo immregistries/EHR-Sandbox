@@ -1,0 +1,12 @@
+@use 'variables' as v;
+
+.group-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.form-dialog-body {
+  overflow: auto;
+  padding: v.$spacing-md;
+}

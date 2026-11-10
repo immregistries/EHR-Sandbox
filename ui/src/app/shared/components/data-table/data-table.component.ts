@@ -85,6 +85,7 @@ import {DataColumn, DataRow} from './data-table.model';
 
       <ng-template #body let-row let-expanded="expanded">
         <tr
+                [pRowToggler]="row"
           [class.data-row--clickable]="clickable()"
           [class.data-row--active]="row.id === activeId()"
           (click)="clickable() && rowSelect.emit(row)"
@@ -93,7 +94,6 @@ import {DataColumn, DataRow} from './data-table.model';
             <td>
               <p-button
                 type="button"
-                [pRowToggler]="row"
                 [text]="true"
                 size="small"
                 severity="secondary"

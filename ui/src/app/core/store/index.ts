@@ -2,6 +2,7 @@ import {isDevMode} from '@angular/core';
 import {ActionReducerMap, MetaReducer} from '@ngrx/store';
 import {routerReducer, RouterReducerState} from '@ngrx/router-store';
 import * as fromAuth from './auth/auth.reducer';
+import * as fromGroup from './group/group.reducer';
 import * as fromClinician from './clinician/clinician.reducer';
 import * as fromFeedback from './feedback/feedback.reducer';
 import * as fromCodeMaps from './code-maps/code-maps.reducer';
@@ -20,6 +21,7 @@ export interface AppState {
   [fromVaccination.vaccinationFeatureKey]: fromVaccination.VaccinationState;
   [fromRegistry.registryFeatureKey]: fromRegistry.RegistryState;
   [fromCodeMaps.codeMapsFeatureKey]: fromCodeMaps.CodeMapsState;
+  [fromGroup.groupFeatureKey]: fromGroup.GroupState;
   [fromClinician.clinicianFeatureKey]: fromClinician.ClinicianState;
   [fromFeedback.feedbackFeatureKey]: fromFeedback.FeedbackState;
 }
@@ -33,6 +35,7 @@ export const reducers: ActionReducerMap<AppState> = {
   [fromVaccination.vaccinationFeatureKey]: fromVaccination.reducer,
   [fromRegistry.registryFeatureKey]: fromRegistry.reducer,
   [fromCodeMaps.codeMapsFeatureKey]: fromCodeMaps.reducer,
+  [fromGroup.groupFeatureKey]: fromGroup.reducer,
   [fromClinician.clinicianFeatureKey]: fromClinician.reducer,
   [fromFeedback.feedbackFeatureKey]: fromFeedback.reducer,
 };

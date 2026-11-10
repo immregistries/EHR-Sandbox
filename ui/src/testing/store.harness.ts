@@ -17,6 +17,7 @@ import * as fromClinician from '../app/core/store/clinician/clinician.reducer';
 import * as fromFeedback from '../app/core/store/feedback/feedback.reducer';
 import * as fromCodeMaps from '../app/core/store/code-maps/code-maps.reducer';
 import * as fromFacility from '../app/core/store/facility/facility.reducer';
+import * as fromGroup from '../app/core/store/group/group.reducer';
 import * as fromPatient from '../app/core/store/patient/patient.reducer';
 import * as fromRegistry from '../app/core/store/registry/registry.reducer';
 import * as fromTenant from '../app/core/store/tenant/tenant.reducer';
@@ -79,6 +80,7 @@ export function appStateFactory(overrides: AppStateOverrides = {}): AppState {
     [fromVaccination.vaccinationFeatureKey]: fromVaccination.initialState,
     [fromRegistry.registryFeatureKey]: fromRegistry.initialState,
     [fromCodeMaps.codeMapsFeatureKey]: fromCodeMaps.initialState,
+    [fromGroup.groupFeatureKey]: fromGroup.initialState,
     [fromClinician.clinicianFeatureKey]: fromClinician.initialState,
     [fromFeedback.feedbackFeatureKey]: fromFeedback.initialState,
     ...rest,

@@ -5,6 +5,7 @@ import {concatLatestFrom} from '@ngrx/operators';
 import {Store} from '@ngrx/store';
 import {distinctUntilChanged, filter, map, pairwise, startWith} from 'rxjs';
 import {FacilityActions} from './facility/facility.actions';
+import {GroupActions} from './group/group.actions';
 import {PatientActions} from './patient/patient.actions';
 import {selectRouteFacilityId, selectRouteTenantId} from './router.selectors';
 import {VaccinationActions} from './vaccination/vaccination.actions';
@@ -55,6 +56,15 @@ export class ContextEffects {
       pairwise(),
       filter(([previous, current]) => previous !== current && previous > 0),
       map(() => VaccinationActions.clear()),
+    ),
+  );
+
+  facilityChangedGroups$ = createEffect(() =>
+    this.facilityId$.pipe(
+      startWith(-1),
+      pairwise(),
+      filter(([previous, current]) => previous !== current && previous > 0),
+      map(() => GroupActions.clear()),
     ),
   );
 }

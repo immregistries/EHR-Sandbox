@@ -87,6 +87,10 @@ export const routes: Routes = [
                   import('./features/patient/patient.routes').then((m) => m.PATIENT_ROUTES),
               },
               {
+                path: 'groups',
+                loadChildren: () => import('./features/group/group.routes').then(m => m.GROUP_ROUTES),
+              },
+              {
                 path: 'messaging',
                 loadChildren: () => import('./features/messaging/messaging.routes').then(m => m.MESSAGING_ROUTES),
               },

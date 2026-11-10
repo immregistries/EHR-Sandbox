@@ -107,7 +107,6 @@ export const NAV_SECTIONS: NavSection[] = [
         path: ['groups'],
         tooltip: 'Group management',
         scope: 'facility',
-        pending: true,
       },
     ],
   },
