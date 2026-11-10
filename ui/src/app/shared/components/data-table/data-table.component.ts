@@ -1,4 +1,13 @@
-import {ChangeDetectionStrategy, Component, computed, contentChild, input, output, signal, TemplateRef} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  input,
+  output,
+  signal,
+  TemplateRef
+} from '@angular/core';
 import {NgTemplateOutlet} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
@@ -101,7 +110,6 @@ import {DataColumn, DataRow} from './data-table.model';
                 severity="secondary"
                 [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
                 ariaLabel="Toggle actions"
-                (click)="$event.stopPropagation(); clickable() && rowSelect.emit(row)"
               />
             </td>
           }
