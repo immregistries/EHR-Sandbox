@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, contentChild, input, output, TemplateRef} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, contentChild, input, output, signal, TemplateRef} from '@angular/core';
 import {NgTemplateOutlet} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
@@ -38,6 +38,8 @@ import {DataColumn, DataRow} from './data-table.model';
       [loading]="loading()"
       [rowHover]="true"
       dataKey="id"
+      [expandedRowKeys]="displayedKeys()"
+      (expandedRowKeysChange)="internalKeys.set($any($event))"
       sortMode="single"
       [scrollable]="scrollable()"
       [scrollHeight]="scrollable() ? 'flex' : undefined"
@@ -85,7 +87,7 @@ import {DataColumn, DataRow} from './data-table.model';
 
       <ng-template #body let-row let-expanded="expanded">
         <tr
-                [pRowToggler]="row"
+          [pRowToggler]="row"
           [class.data-row--clickable]="clickable()"
           [class.data-row--active]="row.id === activeId()"
           (click)="clickable() && rowSelect.emit(row)"
@@ -99,7 +101,7 @@ import {DataColumn, DataRow} from './data-table.model';
                 severity="secondary"
                 [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
                 ariaLabel="Toggle actions"
-                (click)="$event.stopPropagation()"
+                (click)="$event.stopPropagation(); clickable() && rowSelect.emit(row)"
               />
             </td>
           }
@@ -182,6 +184,23 @@ export class DataTableComponent<T extends DataRow = DataRow> {
   expandable(): boolean {
     return this.expansionTemplate() !== undefined;
   }
+
+  readonly internalKeys = signal<Record<string, boolean>>({});
+
+  /** Merges controlled activeId expansion with pRowToggler's internal state so both legacy tables and group list work. */
+  readonly displayedKeys = computed<Record<string, boolean>>(() => {
+    const merged = {...this.internalKeys()};
+    if (this.expandable() && this.activeId() !== -1) {
+      merged[this.activeId()] = true;
+    }
+    return merged;
+  });
+
+  /** Controlled expansion — kept in sync with selection. Only the active row expands. */
+  readonly expandedRowKeys = computed<Record<string, boolean>>(() => {
+    if (!this.expandable() || this.activeId() === -1) return {};
+    return {[this.activeId()]: true};
+  });
 
   /** Default cell rendering: the row's value, or an em dash when absent. */
   display(row: T, column: DataColumn): string {

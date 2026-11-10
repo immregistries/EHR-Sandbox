@@ -6,7 +6,9 @@ import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
-import {EhrGroup, EhrPatient} from '../../../core/models';
+import {BulkImportStatus, EhrGroup, EhrPatient} from '../../../core/models';
+import {FhirResourceService} from '../../../core/services/fhir/fhir-resource.service';
+import {GroupService} from '../../../core/services/group.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectAllGroups} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
@@ -44,10 +46,10 @@ interface MemberRow extends DataRow {
         <app-dashboard-panel class="panel panel--tools" title="Actions" icon="pi pi-wrench">
           <div class="tools">
             <p-button label="Edit group" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="editOpen.set(true)" />
-            <p-button label="FHIR resource" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('FHIR resource')" />
-            <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('IIS refresh')" />
-            <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('Add patient')" />
-            <p-button label="View JSON" icon="pi pi-code" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('View JSON')" />
+            <p-button label="FHIR resource" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" (onClick)="viewFhirResource()" />
+            <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="refreshGroup()" />
+            <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" (onClick)="addPatient()" />
+            <p-button label="View JSON" icon="pi pi-code" size="small" severity="secondary" [outlined]="true" (onClick)="viewJson()" />
           </div>
         </app-dashboard-panel>
 
@@ -104,7 +106,7 @@ interface MemberRow extends DataRow {
             <ng-template #cell let-row let-column="column">
               @switch (column.field) {
                 @case ('remove') {
-                  <p-button icon="pi pi-times" size="small" severity="danger" [text]="true" (onClick)="notImplemented('Remove member')" />
+                  <p-button icon="pi pi-times" size="small" severity="danger" [text]="true" (onClick)="removeMember(row)" />
                 }
                 @default { {{ row[column.field] || '—' }} }
               }
@@ -115,12 +117,20 @@ interface MemberRow extends DataRow {
         <!-- Bulk import — placeholder card mirroring the old layout -->
         <app-dashboard-panel class="panel panel--bulk" title="Bulk import" icon="pi pi-database">
           <div class="bulk-placeholder">
-            <p class="placeholder">Bulk import status and controls will appear here.</p>
+            @if (importStatus(); as s) {
+              <div class="bulk-status">
+                <span>Status: {{ s.status ?? '—' }}</span>
+                <span>Attempts: {{ s.lastAttemptCount ?? '—' }}</span>
+                <span>Last: {{ s.lastAttemptTime ?? '—' }}</span>
+              </div>
+            } @else {
+              <p class="placeholder">Bulk import status and controls will appear here.</p>
+            }
             <div class="bulk-actions">
-              <p-button label="Initiate import" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('Initiate import')" />
-              <p-button label="Check importer status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('Check importer status')" />
-              <p-button label="Check exporter status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('Check exporter status')" />
-              <p-button label="Load result" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('Load result')" />
+              <p-button label="Initiate import" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="bulkKickoff()" />
+              <p-button label="Check importer status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="bulkStatus()" />
+              <p-button label="Force refresh" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="bulkForceRefresh()" />
+              <p-button label="Load result" icon="pi pi-download" size="small" severity="secondary" [outlined]="true" (onClick)="bulkResult()" />
             </div>
           </div>
         </app-dashboard-panel>
@@ -131,6 +141,10 @@ interface MemberRow extends DataRow {
           <app-group-form [group]="group()" (saved)="onSaved()" (cancelled)="editOpen.set(false)" />
         }
       </p-dialog>
+
+      <p-dialog header="JSON" [visible]="jsonOpen()" (visibleChange)="jsonOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog" [style]="{width: 'min(900px, 96vw)'}">
+        <pre class="json-view">{{ jsonText() }}</pre>
+      </p-dialog>
     </div>
   `,
   styleUrl: './group-dashboard.component.scss',
@@ -140,10 +154,15 @@ export class GroupDashboardComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly messageService = inject(MessageService);
+  private readonly groupService = inject(GroupService);
+  private readonly fhirResourceService = inject(FhirResourceService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
   readonly editOpen = signal(false);
+  readonly jsonOpen = signal(false);
+  readonly jsonText = signal('');
+  readonly importStatus = signal<BulkImportStatus | null>(null);
 
   private readonly groupId = signal<number>(-1);
   private readonly groups = this.store.selectSignal(selectAllGroups);
@@ -203,6 +222,91 @@ export class GroupDashboardComponent {
         if (Number.isFinite(parsed)) this.groupId.set(parsed);
       }
     }
+  }
+
+  viewFhirResource(): void {
+    const gid = this.groupId();
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (gid <= 0 || tid <= 0 || fid <= 0) return;
+    this.fhirResourceService.getGroupResource(tid, fid, gid).subscribe({
+      next: (resource) => { this.jsonText.set(resource); this.jsonOpen.set(true); },
+      error: (err) => this.messageService.add({severity: 'error', summary: 'FHIR resource failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  refreshGroup(): void {
+    const gid = this.groupId();
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (gid <= 0 || tid <= 0 || fid <= 0) return;
+    this.groupService.refreshGroup(tid, fid, gid).subscribe({
+      next: (updated) => { this.store.dispatch(GroupActions.loadGroupSuccess({group: updated})); this.messageService.add({severity: 'success', summary: 'Group refreshed', life: 2500}); },
+      error: (err) => this.messageService.add({severity: 'error', summary: 'Refresh failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  addPatient(): void {
+    const gid = this.groupId();
+    if (gid > 0) this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'groups', gid, 'add-patient']);
+  }
+
+  viewJson(): void {
+    const g = this.group();
+    if (!g) return;
+    this.jsonText.set(JSON.stringify(g, null, 2));
+    this.jsonOpen.set(true);
+  }
+
+  removeMember(row: MemberRow): void {
+    const gid = this.groupId();
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (gid <= 0 || tid <= 0 || fid <= 0 || !row.patient?.id) return;
+    this.groupService.removeMember(tid, fid, gid, row.patient.id).subscribe({
+      next: (updated) => { this.store.dispatch(GroupActions.loadGroupSuccess({group: updated})); this.messageService.add({severity: 'success', summary: 'Member removed', life: 2500}); },
+      error: (err) => this.messageService.add({severity: 'error', summary: 'Remove failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  bulkKickoff(): void {
+    const gid = this.groupId();
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (gid <= 0 || tid <= 0 || fid <= 0) return;
+    this.groupService.groupBulkImportKickoff(tid, fid, gid).subscribe({
+      next: (status) => { this.importStatus.set(status); this.messageService.add({severity: 'success', summary: 'Import kicked off', life: 2500}); },
+      error: (err) => this.messageService.add({severity: 'error', summary: 'Kickoff failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  bulkStatus(): void {
+    const gid = this.groupId();
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (gid <= 0 || tid <= 0 || fid <= 0) return;
+    this.groupService.getGroupBulkImportStatus(tid, fid, gid).subscribe({
+      next: (status) => this.importStatus.set(status),
+      error: (err) => this.messageService.add({severity: 'error', summary: 'Status failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  bulkForceRefresh(): void {
+    const gid = this.groupId();
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (gid <= 0 || tid <= 0 || fid <= 0) return;
+    this.groupService.groupBulkImportStatusForceRefresh(tid, fid, gid).subscribe({
+      next: (status) => this.importStatus.set(status),
+      error: (err) => this.messageService.add({severity: 'error', summary: 'Force refresh failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  bulkResult(): void {
+    const s = this.importStatus();
+    if (!s?.result) { this.messageService.add({severity: 'info', summary: 'No result available', life: 2500}); return; }
+    this.jsonText.set(s.result);
+    this.jsonOpen.set(true);
   }
 
   characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteristics']>[number]): string {

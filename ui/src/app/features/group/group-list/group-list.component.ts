@@ -7,6 +7,7 @@ import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {EhrGroup} from '../../../core/models';
+import {GroupService} from '../../../core/services/group.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
@@ -47,7 +48,8 @@ interface GroupRow extends DataRow {
         searchPlaceholder="Search groups"
         emptyMessage="No groups in this facility yet. Create one to get started."
         loadingMessage="Loading groups…"
-        (rowSelect)="select($event.group)"
+        [activeId]="activeId()"
+        (rowSelect)="toggle($event)"
       >
         <ng-template #cell let-row let-column="column">
           @switch (column.field) {
@@ -72,8 +74,8 @@ interface GroupRow extends DataRow {
             <div class="group-tools">
               <p-button label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="openEdit(row.group)" />
               <p-button label="FHIR" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('FHIR resource')" />
-              <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('IIS refresh')" />
-              <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" (onClick)="notImplemented('Add patient')" />
+              <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="refreshGroup(row.group)" />
+              <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" (onClick)="addPatient(row.group)" />
               <p-button label="Dashboard" icon="pi pi-external-link" size="small" severity="secondary" [text]="true" (onClick)="openDashboard(row.group)" />
             </div>
           </div>
@@ -100,6 +102,7 @@ export class GroupListComponent {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
   private readonly messageService = inject(MessageService);
+  private readonly groupService = inject(GroupService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
@@ -132,6 +135,7 @@ export class GroupListComponent {
 
   readonly formOpen = signal(false);
   readonly editingGroup = signal<EhrGroup | undefined>(undefined);
+  readonly activeId = signal(-1);
 
   constructor() {
     effect(() => {
@@ -143,9 +147,27 @@ export class GroupListComponent {
     });
   }
 
-  select(group: EhrGroup): void {
+  toggle(row: GroupRow): void {
+    this.activeId.set(this.activeId() === row.id ? -1 : row.id);
+  }
+
+  refreshGroup(group: EhrGroup): void {
+    const gid = group.id;
+    const tid = this.tenantId();
+    const fid = this.facilityId();
+    if (!gid || tid <= 0 || fid <= 0) return;
+    this.groupService.refreshGroup(tid, fid, gid).subscribe({
+      next: (updated) => {
+        this.store.dispatch(GroupActions.loadGroupSuccess({group: updated}));
+        this.messageService.add({severity: 'success', summary: 'Group refreshed', life: 2500});
+      },
+      error: (err) => this.messageService.add({severity: 'error', summary: 'Refresh failed', detail: err?.message ?? String(err), life: 3500}),
+    });
+  }
+
+  addPatient(group: EhrGroup): void {
     if (group.id) {
-      this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'groups', group.id]);
+      this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'groups', group.id, 'add-patient']);
     }
   }
 

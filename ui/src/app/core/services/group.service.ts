@@ -1,7 +1,7 @@
 import {HttpClient, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
-import {EhrGroup} from '../models';
+import {BulkImportStatus, EhrGroup} from '../models';
 import {ApiBase, JSON_HEADERS, TEXT_OPTIONS} from './api.base';
 
 @Injectable({providedIn: 'root'})
@@ -23,8 +23,8 @@ export class GroupService extends ApiBase {
     );
   }
 
-  getGroupFromName(tenantId: number, facilityId: number, name: string): Observable<EhrGroup> {
-    return this.http.get<EhrGroup>(this.groupsUrl(tenantId, facilityId), {
+  getGroupFromName(tenantId: number, facilityId: number, name: string): Observable<EhrGroup[]> {
+    return this.http.get<EhrGroup[]>(this.groupsUrl(tenantId, facilityId), {
       ...JSON_HEADERS,
       params: new HttpParams().set('name', name),
     });
@@ -86,8 +86,8 @@ export class GroupService extends ApiBase {
     tenantId: number,
     facilityId: number,
     groupId: number,
-  ): Observable<object> {
-    return this.http.get<object>(
+  ): Observable<BulkImportStatus> {
+    return this.http.get<BulkImportStatus>(
       this.groupsUrl(tenantId, facilityId, `/${groupId}/$import-status`),
       JSON_HEADERS,
     );
@@ -97,8 +97,8 @@ export class GroupService extends ApiBase {
     tenantId: number,
     facilityId: number,
     groupId: number,
-  ): Observable<object> {
-    return this.http.get<object>(
+  ): Observable<BulkImportStatus> {
+    return this.http.get<BulkImportStatus>(
       this.groupsUrl(tenantId, facilityId, `/${groupId}/$import-status-refresh`),
       JSON_HEADERS,
     );
@@ -108,8 +108,8 @@ export class GroupService extends ApiBase {
     tenantId: number,
     facilityId: number,
     groupId: number,
-  ): Observable<object> {
-    return this.http.get<object>(
+  ): Observable<BulkImportStatus> {
+    return this.http.get<BulkImportStatus>(
       this.groupsUrl(tenantId, facilityId, `/${groupId}/$import`),
       JSON_HEADERS,
     );

@@ -129,7 +129,7 @@ describe('DataTableComponent', () => {
   standalone: true,
   imports: [DataTableComponent],
   template: `
-    <app-data-table [rows]="rows" [columns]="columns" [searchFields]="[]">
+    <app-data-table [rows]="rows" [columns]="columns" [searchFields]="[]" [activeId]="activeId()" (rowSelect)="activeId.set($event.id)">
       <ng-template #cell let-row let-column="column">
         @if (column.field === 'name') {
           <strong class="custom">{{ row.name }}!</strong>
@@ -146,6 +146,7 @@ describe('DataTableComponent', () => {
 class TemplatedHost {
   readonly columns = COLUMNS;
   readonly rows = ROWS;
+  readonly activeId = signal(-1);
 }
 
 describe('DataTableComponent with templates', () => {
@@ -163,12 +164,22 @@ describe('DataTableComponent with templates', () => {
     expect(h.query('button[aria-label="Toggle actions"]')).not.toBeNull();
   });
 
-  it('renders the expansion template when a row is expanded', async () => {
+  it('renders the expansion template when the active row is selected', async () => {
     const h = await renderComponent(TemplatedHost);
 
+    // Expansion now follows activeId, which follows rowSelect.
     h.queryAll<HTMLButtonElement>('button[aria-label="Toggle actions"]')[0]?.click();
     h.detectChanges();
 
     expect(h.text('.expanded')).toBe('tools for Zulu');
+  });
+
+  it('renders the expansion when the row itself is clicked', async () => {
+    const h = await renderComponent(TemplatedHost);
+
+    h.queryAll<HTMLElement>('tbody tr')[1]?.click();
+    h.detectChanges();
+
+    expect(h.text('.expanded')).toBe('tools for Alpha');
   });
 });
