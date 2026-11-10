@@ -1,11 +1,13 @@
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
+import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Tenant} from '../../../core/models';
+import {FacilityService, TenantService} from '../../../core/services';
 import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
 import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
@@ -43,6 +45,7 @@ interface TenantRow extends DataRow {
             tooltipPosition="right"
           />
         </div>
+        <p-button label="Sample data" icon="pi pi-sparkles" severity="secondary" [outlined]="true" (onClick)="createSampleData()" [loading]="sampleLoading()" pTooltip="Create a random tenant with a populated facility" tooltipPosition="left" />
         <p-button
           label="New tenant"
           icon="pi pi-plus"
@@ -99,6 +102,9 @@ interface TenantRow extends DataRow {
 export class TenantListComponent {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
+  private readonly messageService = inject(MessageService);
+  private readonly tenantService = inject(TenantService);
+  private readonly facilityService = inject(FacilityService);
 
   readonly tenants = this.store.selectSignal(selectAllTenants);
   readonly loading = this.store.selectSignal(selectTenantsLoading);
@@ -150,5 +156,69 @@ export class TenantListComponent {
     if (tenant.id) {
       this.router.navigate(['/t', tenant.id, 'facilities']);
     }
+  }
+
+  readonly sampleLoading = signal(false);
+
+  /** Old StepsComponent.random(): create a random tenant with a populated facility. */
+  createSampleData(): void {
+    this.sampleLoading.set(true);
+    this.tenantService.getRandom().subscribe({
+      next: (tenant) => {
+        this.tenantService.postTenant(tenant).subscribe({
+          next: (tenantRes) => {
+            const savedTenant = tenantRes.body;
+            if (!savedTenant) {
+              this.sampleLoading.set(false);
+              return;
+            }
+            this.store.dispatch(TenantActions.refresh());
+            const tenantId = savedTenant.id;
+            this.facilityService.getRandom(tenantId).subscribe({
+              next: (facility) => {
+                this.facilityService.postFacility(tenantId, facility, true).subscribe({
+                  next: (facilityRes) => {
+                    this.sampleLoading.set(false);
+                    const savedFacility = facilityRes.body;
+                    if (savedFacility?.id) {
+                      this.router.navigate(['/t', tenantId, 'f', savedFacility.id, 'dashboard']);
+                    } else {
+                      this.router.navigate(['/t', tenantId, 'facilities']);
+                    }
+                    this.messageService.add({
+                      severity: 'success',
+                      summary: 'Sample data created',
+                      detail: `${savedTenant.nameDisplay ?? 'Tenant'} is ready.`,
+                      life: 3000
+                    });
+                  },
+                  error: (err: { error?: { message?: string }; message?: string }) => {
+                    this.sampleLoading.set(false);
+                    this.messageService.add({
+                      severity: 'error',
+                      summary: 'Could not create facility',
+                      detail: err?.error?.message ?? err?.message ?? 'Unknown error',
+                      life: 4000
+                    });
+                    this.router.navigate(['/t', tenantId, 'facilities']);
+                  },
+                });
+              },
+              error: () => this.sampleLoading.set(false),
+            });
+          },
+          error: (err: { error?: { message?: string }; message?: string }) => {
+            this.sampleLoading.set(false);
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Could not create tenant',
+              detail: err?.error?.message ?? err?.message ?? 'Unknown error',
+              life: 4000
+            });
+          },
+        });
+      },
+      error: () => this.sampleLoading.set(false),
+    });
   }
 }

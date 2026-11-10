@@ -150,9 +150,16 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'HL7 Messaging',
+    title: 'Tutorials',
     scope: 'global',
     items: [
+      {
+        label: 'First steps',
+        icon: 'pi pi-flag',
+        path: ['/first-steps'],
+        tooltip: 'Initial configuration — tenant, facility and IIS',
+        scope: 'global',
+      },
       {
         label: 'VXU Step by step',
         icon: 'pi pi-send',

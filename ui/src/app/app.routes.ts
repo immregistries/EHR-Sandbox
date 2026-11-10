@@ -41,6 +41,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'first-steps',
+        loadChildren: () => import('./features/first-steps/first-steps.routes').then(m => m.FIRST_STEPS_ROUTES),
+      },
+      {
         path: 'vxu-steps',
         loadChildren: () => import('./features/vxu-steps/vxu-steps.routes').then(m => m.VXU_STEPS_ROUTES),
       },

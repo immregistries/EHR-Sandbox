@@ -1,0 +1,82 @@
+// Shared wizard shell — imported by any component that uses the wizard primitives.
+// Keep visual consistency between vxu-steps and future wizards.
+
+.wizard-page {
+  max-width: 960px;
+}
+
+.wizard-page .page-header h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.wizard-page .subtitle {
+  color: var(--p-text-muted-color);
+  font-size: 0.9rem;
+}
+
+.wizard-page .step-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+
+.wizard-page .step-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.wizard-page .step-header-row p { margin: 0; }
+
+.wizard-page .step-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.wizard-page .chosen { font-size: 0.9rem; }
+.wizard-page .hint { color: var(--p-text-muted-color); font-size: 0.9rem; }
+
+// IIS / registry split — shared between the wizard and settings.
+.registry-step {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1rem;
+}
+@media (max-width: 640px) { .registry-step { grid-template-columns: 1fr; } }
+
+.registry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.registry {
+  text-align: left;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.registry--active {
+  border-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-color) 8%, transparent);
+}
+.registry-name { font-weight: 600; font-size: 0.9rem; }
+.registry-url {
+  font-size: 0.78rem;
+  color: var(--p-text-muted-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.registry-detail { min-width: 0; }
+.empty { color: var(--p-text-muted-color); font-size: 0.9rem; }
