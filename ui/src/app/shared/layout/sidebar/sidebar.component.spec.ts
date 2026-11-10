@@ -9,7 +9,7 @@ describe('SidebarComponent', () => {
   it('shows only global items when no tenant is selected', async () => {
     const h = await renderComponent(SidebarComponent, {state: {route: {}}});
 
-    expect(labels(h)).toEqual(['Home', 'Tenants', 'IIS Settings', 'VXU Step by step']);
+    expect(labels(h)).toEqual(['Home', 'Tenants', 'IIS Settings', 'First steps', 'VXU Step by step']);
   });
 
   it('adds tenant-scoped items once a tenant is in the url', async () => {
