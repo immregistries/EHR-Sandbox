@@ -94,6 +94,10 @@ export const routes: Routes = [
                 path: 'messaging',
                 loadChildren: () => import('./features/messaging/messaging.routes').then(m => m.MESSAGING_ROUTES),
               },
+              {
+                path: 'bulk',
+                loadChildren: () => import('./features/bulk-data/bulk-data.routes').then(m => m.BULK_DATA_ROUTES),
+              },
               {path: '', redirectTo: 'dashboard', pathMatch: 'full'},
             ],
           },

@@ -1,0 +1,79 @@
+@use 'variables' as v;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  height: 100%;
+  min-height: 0;
+}
+
+.page-header {
+  h1 { margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; }
+  .subtitle { margin: 2px 0 0; color: var(--app-text-muted); font-size: 0.9rem; }
+}
+
+.grid {
+  display: grid;
+  gap: v.$spacing-md;
+  grid-template-columns: 1fr 1fr;
+  margin-top: v.$spacing-md;
+
+  &--3 { grid-template-columns: repeat(3, 1fr); }
+}
+
+.span-2 { grid-column: span 1; }
+
+@media (max-width: v.$breakpoint-lg) {
+  .grid, .grid--3 { grid-template-columns: 1fr; }
+}
+
+.panel-form {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-sm;
+  padding: v.$spacing-md;
+}
+
+.panel-body-pad { padding: v.$spacing-md; }
+
+.field-label {
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--app-text-muted);
+}
+
+.hint { margin: 0; font-size: 0.78rem; color: var(--app-text-muted); word-break: break-all; }
+.muted { color: var(--app-text-muted); font-size: 0.85rem; }
+
+.meta { display: flex; align-items: center; justify-content: space-between; gap: v.$spacing-sm; flex-wrap: wrap; }
+
+.bulk-status { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.88rem; }
+.bulk-actions { display: flex; flex-wrap: wrap; gap: v.$spacing-sm; }
+
+.row { display: flex; align-items: center; gap: v.$spacing-sm; }
+
+.cb-label { font-size: 0.85rem; cursor: pointer; }
+
+.placeholder { margin: 0; padding: v.$spacing-lg; text-align: center; color: var(--app-text-muted); font-size: 0.85rem; }
+
+.result-area {
+  margin: 0;
+  max-height: 28vh;
+  overflow: auto;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--app-surface-alt);
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  padding: v.$spacing-sm;
+}
+
+.result-error { color: var(--p-red-600, #c0392b); border-color: var(--p-red-200, #f5b7b1); }
+
+.json-view { max-height: 60vh; overflow: auto; font-size: 0.82rem; white-space: pre-wrap; word-break: break-all; margin: 0; }
+
+.output-list { display: flex; flex-wrap: wrap; gap: v.$spacing-sm; }

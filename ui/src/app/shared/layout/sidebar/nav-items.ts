@@ -128,7 +128,6 @@ export const NAV_SECTIONS: NavSection[] = [
         path: ['bulk'],
         tooltip: 'Bulk data import testing',
         scope: 'facility',
-        pending: true,
       },
       {
         label: 'Subscriptions',
