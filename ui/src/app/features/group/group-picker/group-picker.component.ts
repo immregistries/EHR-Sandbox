@@ -1,5 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
-import {ActivatedRoute, Router} from '@angular/router';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal} from '@angular/core';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
@@ -28,7 +27,7 @@ interface PickerRow extends DataRow {
     <div class="page">
       <header class="page-header">
         <h1>Add patient to group</h1>
-        <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" [text]="true" (onClick)="back()" />
+        <p-button label="Cancel" icon="pi pi-times" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
       </header>
       <app-data-table
         [rows]="rows()"
@@ -58,15 +57,15 @@ interface PickerRow extends DataRow {
 })
 export class GroupPickerComponent {
   private readonly store = inject(Store);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly groupService = inject(GroupService);
   private readonly patientService = inject(PatientService);
   private readonly messageService = inject(MessageService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
-  private readonly groupId = signal<number>(-1);
+  readonly groupId = input.required<number>();
+  readonly added = output<void>();
+  readonly cancelled = output<void>();
 
   readonly loading = signal(true);
   private readonly patients = signal<EhrPatient[]>([]);
@@ -92,9 +91,6 @@ export class GroupPickerComponent {
   );
 
   constructor() {
-    const paramId = Number(this.route.snapshot.paramMap.get('groupId'));
-    if (Number.isFinite(paramId) && paramId > 0) this.groupId.set(paramId);
-
     effect(() => {
       const tid = this.tenantId();
       const fid = this.facilityId();
@@ -122,17 +118,9 @@ export class GroupPickerComponent {
       next: (updated) => {
         this.store.dispatch(GroupActions.loadGroupSuccess({group: updated}));
         this.messageService.add({severity: 'success', summary: 'Patient added to group', life: 2500});
-        this.back();
+        this.added.emit();
       },
       error: (err) => this.messageService.add({severity: 'error', summary: 'Add failed', detail: err?.message ?? String(err), life: 3500}),
     });
-  }
-
-  back(): void {
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    const gid = this.groupId();
-    if (gid > 0) this.router.navigate(['/t', tid, 'f', fid, 'groups', gid]);
-    else this.router.navigate(['/t', tid, 'f', fid, 'groups']);
   }
 }

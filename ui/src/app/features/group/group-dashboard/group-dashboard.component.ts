@@ -16,6 +16,7 @@ import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard
 import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
 import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {GroupFormComponent} from '../group-form/group-form.component';
+import {GroupPickerComponent} from '../group-picker/group-picker.component';
 
 interface MemberRow extends DataRow {
   patient: EhrPatient;
@@ -27,7 +28,7 @@ interface MemberRow extends DataRow {
 @Component({
   selector: 'app-group-dashboard',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DashboardPanelComponent, DataTableComponent, GroupFormComponent],
+  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DashboardPanelComponent, DataTableComponent, GroupFormComponent, GroupPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -145,6 +146,20 @@ interface MemberRow extends DataRow {
       <p-dialog header="JSON" [visible]="jsonOpen()" (visibleChange)="jsonOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog" [style]="{width: 'min(900px, 96vw)'}">
         <pre class="json-view">{{ jsonText() }}</pre>
       </p-dialog>
+
+      <p-dialog
+        header="Add patient to group"
+        [visible]="pickerOpen()"
+        (visibleChange)="pickerOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+        [style]="{width: 'min(960px, 96vw)'}"
+      >
+        @if (pickerOpen() && groupId() > 0) {
+          <app-group-picker [groupId]="groupId()" (added)="onPickerAdded()" (cancelled)="pickerOpen.set(false)" />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './group-dashboard.component.scss',
@@ -163,8 +178,9 @@ export class GroupDashboardComponent {
   readonly jsonOpen = signal(false);
   readonly jsonText = signal('');
   readonly importStatus = signal<BulkImportStatus | null>(null);
+  readonly pickerOpen = signal(false);
 
-  private readonly groupId = signal<number>(-1);
+  readonly groupId = signal<number>(-1);
   private readonly groups = this.store.selectSignal(selectAllGroups);
 
   readonly group = computed<EhrGroup | undefined>(() => {
@@ -247,8 +263,12 @@ export class GroupDashboardComponent {
   }
 
   addPatient(): void {
-    const gid = this.groupId();
-    if (gid > 0) this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'groups', gid, 'add-patient']);
+    if (this.groupId() > 0) this.pickerOpen.set(true);
+  }
+
+  onPickerAdded(): void {
+    this.pickerOpen.set(false);
+    this.store.dispatch(GroupActions.refresh());
   }
 
   viewJson(): void {

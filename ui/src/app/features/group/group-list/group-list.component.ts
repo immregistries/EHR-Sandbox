@@ -14,6 +14,7 @@ import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/ro
 import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
 import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
 import {GroupFormComponent} from '../group-form/group-form.component';
+import {GroupPickerComponent} from '../group-picker/group-picker.component';
 
 interface GroupRow extends DataRow {
   group: EhrGroup;
@@ -29,7 +30,7 @@ interface GroupRow extends DataRow {
 @Component({
   selector: 'app-group-list',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DataTableComponent, GroupFormComponent],
+  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DataTableComponent, GroupFormComponent, GroupPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -94,6 +95,20 @@ interface GroupRow extends DataRow {
           <app-group-form [group]="editingGroup()" (saved)="onSaved($event)" (cancelled)="formOpen.set(false)" />
         }
       </p-dialog>
+
+      <p-dialog
+        header="Add patient to group"
+        [visible]="pickerOpen()"
+        (visibleChange)="pickerOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+        [style]="{width: 'min(960px, 96vw)'}"
+      >
+        @if (pickerOpen() && pickerGroupId() > 0) {
+          <app-group-picker [groupId]="pickerGroupId()" (added)="onPickerAdded()" (cancelled)="pickerOpen.set(false)" />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './group-list.component.scss',
@@ -136,6 +151,8 @@ export class GroupListComponent {
   readonly formOpen = signal(false);
   readonly editingGroup = signal<EhrGroup | undefined>(undefined);
   readonly activeId = signal(-1);
+  readonly pickerOpen = signal(false);
+  readonly pickerGroupId = signal(-1);
 
   constructor() {
     effect(() => {
@@ -166,9 +183,14 @@ export class GroupListComponent {
   }
 
   addPatient(group: EhrGroup): void {
-    if (group.id) {
-      this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'groups', group.id, 'add-patient']);
-    }
+    if (!group.id) return;
+    this.pickerGroupId.set(group.id);
+    this.pickerOpen.set(true);
+  }
+
+  onPickerAdded(): void {
+    this.pickerOpen.set(false);
+    this.store.dispatch(GroupActions.refresh());
   }
 
   create(): void {
