@@ -25,10 +25,6 @@ interface PickerRow extends DataRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <header class="page-header">
-        <h1>Add patient to group</h1>
-        <p-button label="Cancel" icon="pi pi-times" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
-      </header>
       <app-data-table
         [rows]="rows()"
         [columns]="columns"
@@ -51,8 +47,6 @@ interface PickerRow extends DataRow {
   `,
   styles: [`
     .page { display: flex; flex-direction: column; gap: 1rem; }
-    .page-header { display: flex; align-items: center; justify-content: space-between; }
-    .page-header h1 { margin: 0; font-size: 1.25rem; }
   `],
 })
 export class GroupPickerComponent {
